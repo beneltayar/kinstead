@@ -33,9 +33,12 @@ export const TOWNHALL_MAX = 5;
 /** Built at level 1 in a new town. */
 export const STARTING_BUILDINGS: BuildingId[] = ['townhall', 'mine', 'farm'];
 
+/** Extra cost growth per Town Hall level (on top of 2.7×) — the main pacing knob. */
+export const TOWNHALL_COST_GROWTH = 1.75;
+
 export function upgradeCost(id: BuildingId, currentLevel: number): Delta {
   // The Town Hall gates everything, so it climbs steeper than other buildings.
-  const m = 2.7 ** currentLevel * (id === 'townhall' ? 1.6 ** currentLevel : 1);
+  const m = 2.7 ** currentLevel * (id === 'townhall' ? TOWNHALL_COST_GROWTH ** currentLevel : 1);
   const out: Delta = {};
   for (const [r, v] of Object.entries(BUILDING_DEFS[id].baseCost)) out[r as Resource] = Math.round(v! * m);
   // Town coins (from the Market) for upgrades past level 1: the shared currency's big sink.

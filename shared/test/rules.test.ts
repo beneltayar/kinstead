@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { actions, stats, xpForLevel, tileView, pendingProduction, buildDurationMs } from '../game.ts';
-import { act, createRun, tick } from '../features/mine/engine.ts';
+import { BAG_SLOTS, actions, buildDurationMs, inv, isDone, levelFromXp, pendingProduction, stats, tileView, xpForLevel } from '../game.ts';
+import { Tile, act, createRun, deepFind, tick } from '../features/mine/engine.ts';
+import { changedEntities } from '../registry.ts';
 import { T0, makeTown } from './helpers.ts';
 
 describe('stats', () => {
@@ -66,7 +67,6 @@ describe('mine engine', () => {
   });
 });
 
-import { changedEntities } from '../registry.ts';
 describe('generic sync diff', () => {
   it('finds exactly the entities an action changed', () => {
     const before = makeTown();
@@ -79,7 +79,6 @@ describe('generic sync diff', () => {
   });
 });
 
-import { levelFromXp } from '../game.ts';
 describe('xp curve', () => {
   it('exact thresholds give the new level', () => {
     for (let l = 1; l <= 40; l++) {
@@ -89,17 +88,15 @@ describe('xp curve', () => {
   });
 });
 
-import { inv, BAG_SLOTS } from '../game.ts';
 describe('items', () => {
   const withItems = (bag: Record<string, number>, wages = 100) => {
     const t = makeTown();
     t.players[0].state = { inv: { bag, equip: {}, wages, boosts: [] } };
     return t;
   };
-  it('craft + equip a pickaxe changes stats and costs wages', () => {
-    let t = actions.craft(withItems({ wood: 2 }), 'a', 'pickaxe:1', T0);
+  it('crafting a pickaxe equips it, changes stats and costs wages', () => {
+    const t = actions.craft(withItems({ wood: 2 }), 'a', 'pickaxe:1', T0);
     expect(inv(t.players[0]).wages).toBe(90);
-    t = actions.equip(t, 'a', 'pickaxe:1');
     expect(stats(t, 'a', T0).pickPower).toBe(1);
   });
   it('full bag refuses pickups', () => {
@@ -124,7 +121,6 @@ describe('items', () => {
   });
 });
 
-import { isDone } from '../game.ts';
 describe('town projects', () => {
   it('finishing a project gives everyone its bonus', () => {
     let t = makeTown();
@@ -135,5 +131,18 @@ describe('town projects', () => {
     expect(isDone(t, 'well')).toBe(true);
     expect(stats(t, 'b', T0).wateringMs).toBe(75_000);
     expect(() => actions.contribute(t, 'a', 'well', 'stone', 1, T0)).toThrow();
+  });
+});
+
+describe('gear upgrades', () => {
+  it('crafting the next tier replaces the equipped piece; deep ore can hold nuggets', () => {
+    const t = makeTown();
+    t.players[0].state = { inv: { bag: { wood: 10, nugget: 4 }, equip: {}, wages: 100, boosts: [] } };
+    expect(() => actions.craft(t, 'a', 'pickaxe:2', T0)).toThrow(/first/);
+    const t2 = actions.craft(actions.craft(t, 'a', 'pickaxe:1', T0), 'a', 'pickaxe:2', T0);
+    expect(inv(t2.players[0]).equip.pickaxe).toBe('pickaxe:2');
+    expect(inv(t2.players[0]).bag['pickaxe:1']).toBeUndefined();
+    expect(deepFind(Tile.Ore, 5, 0)).toBeUndefined();
+    expect(deepFind(Tile.Ore, 30, 0.01)).toBe('nugget');
   });
 });

@@ -65,9 +65,13 @@ export const itemActions = {
     if (r.needs && effLevel(t.buildings[r.needs.building], now) < r.needs.level) throw new Error(`Needs ${r.needs.building} level ${r.needs.level}`);
     const inv = invMut(meOf(t, meId));
     if (inv.wages < r.wages) throw new Error('Not enough wages');
+    const { slot, level } = item(out);
+    // gear is an upgrade of what you wear: tier n needs tier n-1 equipped, which it replaces
+    if (slot && level! > 1 && inv.equip[slot] !== `${slot}:${level! - 1}`) throw new Error(`Equip a ${item(`${slot}:${level! - 1}`).name.toLowerCase()} first`);
     removeItems(inv.bag, r.items);
     inv.wages -= r.wages;
-    addItems(inv.bag, { [out]: 1 }, BAG_SLOTS);
+    if (slot) inv.equip[slot] = out;
+    else addItems(inv.bag, { [out]: 1 }, BAG_SLOTS);
     return t;
   },
   /** Seeds bought with town coins go to the Town Hall storage; supplies bought with wages go to your bag. */

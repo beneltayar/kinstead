@@ -155,7 +155,7 @@ function shop(pid: string, now: number): boolean {
       const short = n - (inv(me(pid)).bag[id] ?? 0);
       if (short > 0 && (id === 'wood' || id === 'fiber')) tryDo(() => actions.buy(town, pid, id, short, now));
     }
-    if (tryDo(() => actions.craft(town, pid, next, now))) { tryDo(() => actions.equip(town, pid, next)); return true; }
+    if (tryDo(() => actions.craft(town, pid, next, now))) return true;
   }
   // market: keep some seeds in storage, sell surplus for coins
   if (effLevel(town.buildings.market, now) >= 1) {
@@ -169,8 +169,7 @@ function shop(pid: string, now: number): boolean {
       if ((town.storage?.items[id] ?? 0) < 4 && tryDo(() => actions.buy(town, pid, id, 2, now))) return true;
   }
   // town project: give coins/items and anything beyond what the next Town Hall needs
-  const proj = PROJECT_IDS.find((id) => !isDone(town, id) && effLevel(th, now) >= PROJECTS[id].townhall);
-  if (proj) {
+  for (const proj of PROJECT_IDS.filter((id) => !isDone(town, id) && effLevel(th, now) >= PROJECTS[id].townhall)) {
     const need = upgradeCost('townhall', th.level);
     for (const [k, n] of Object.entries(PROJECTS[proj].needs)) {
       const have = isResource(k) ? town.resources[k] - (k === 'coins' ? 0 : 2 * (need[k] ?? 0)) : inv(me(pid)).bag[k] ?? 0;
@@ -202,7 +201,7 @@ function playOnce(pid: string, skill: Skill, now: number): number {
   let r: RunResult, ms: number;
   if (skill === 'mining') {
     const samples = diveSamples({
-      tier, depth: mineDepth(effLevel(town.buildings.mine, now)),
+      tier, depth: mineDepth(effLevel(town.buildings.mine, now)), bagFree: 4,
       stats: (({ swingMs, moveMs, pickPower, maxEnergy, 'yield.mining': y }) => ({ swingMs, moveMs, pickPower, maxEnergy, 'yield.mining': y }))(stats(town, pid, now)),
     });
     const s = samples[Math.floor(rng() * samples.length)];
@@ -294,3 +293,5 @@ for (const p of town.players) {
 }
 console.log(`\nFarm: ${town.farm.filter((f) => f.state.s === 'growing').length} growing, ${town.farm.filter((f) => f.state.spr).length} sprinklers`);
 console.log(`Sim took ${Math.round(performance.now() - started)}ms (${cacheSize()} mine parameter sets played)\n`);
+console.log('Projects: ' + PROJECT_IDS.map((id) => `${PROJECTS[id].icon} ${isDone(town, id) ? 'done' : Object.entries(PROJECTS[id].needs).map(([k, n]) => `${k} ${projectOf(town, id).given[k] ?? 0}/${n}`).join(' ')}`).join('\n  '));
+console.log('Bags: ' + town.players.map((p) => JSON.stringify(inv(p).bag)).join(' | '));

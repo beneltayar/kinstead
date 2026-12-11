@@ -15,6 +15,14 @@ const FALL_MS = 80;
 
 export enum Tile { Air, Dirt, Stone, Ore, Gem, Wall, Hard, Chest }
 export const HP: Record<Tile, number> = { [Tile.Air]: 0, [Tile.Dirt]: 1, [Tile.Stone]: 2, [Tile.Ore]: 3, [Tile.Gem]: 5, [Tile.Wall]: Infinity, [Tile.Hard]: 4, [Tile.Chest]: 2 };
+/** Rare finds: deep ore can hold an ore nugget, deep gems a gem shard — the deeper, the likelier. */
+export const DEEP_FIND_DEPTH = 15;
+export function deepFind(t: Tile, depth: number, roll: number): string | undefined {
+  if (depth < DEEP_FIND_DEPTH) return undefined;
+  if (t === Tile.Ore && roll < 0.01 + depth * 0.0002) return 'nugget';
+  if (t === Tile.Gem && roll < 0.1 + depth * 0.001) return 'shard';
+  return undefined;
+}
 export const LOOT: Partial<Record<Tile, keyof Delta>> = { [Tile.Stone]: 'stone', [Tile.Hard]: 'stone', [Tile.Ore]: 'ore', [Tile.Gem]: 'gems' };
 
 export function rand(x: number, y: number, s = 0) {
@@ -128,14 +136,14 @@ export function act(r: MineRun, dx: number, dy: number, now: number): ActResult 
   const loot = LOOT[t];
   if (loot) r.carried[loot] = (r.carried[loot] ?? 0) + 1;
   r.carriedXp += HP[t];
-  if (t === Tile.Chest) {
-    const n = Object.values(r.carriedItems).length + Object.values(r.bankedItems).length;
-    if (n >= (r.p.bagFree ?? 0)) return { kind: 'swing', broke: { x: tx, y: ty, tile: t }, bagFull: true };
-    const id = pickLoot(CHEST_LOOT, rand(tx, ty, (r.p.seed ?? 0) + 99));
-    r.carriedItems[id] = (r.carriedItems[id] ?? 0) + 1;
-    return { kind: 'swing', broke: { x: tx, y: ty, tile: t }, found: id };
-  }
-  return { kind: 'swing', broke: { x: tx, y: ty, tile: t } };
+  const broke = { x: tx, y: ty, tile: t };
+  const roll = rand(tx, ty, (r.p.seed ?? 0) + 99);
+  const find = t === Tile.Chest ? pickLoot(CHEST_LOOT, roll) : deepFind(t, ty - SURFACE, roll);
+  if (!find) return { kind: 'swing', broke };
+  const n = Object.values(r.carriedItems).length + Object.values(r.bankedItems).length;
+  if (n >= (r.p.bagFree ?? 0)) return { kind: 'swing', broke, bagFull: true };
+  r.carriedItems[find] = (r.carriedItems[find] ?? 0) + 1;
+  return { kind: 'swing', broke, found: find };
 }
 
 /** Advance time: energy drain, gravity, depositing at the cart, passing out. */

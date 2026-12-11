@@ -26,29 +26,25 @@ export function StorageCard({ ctx }: { ctx: Ctx }) {
 export function WorkbenchCard({ ctx }: { ctx: Ctx }) {
   const { town, me, now, act } = ctx;
   const i = inv(me);
-  const have = (out: string) => i.bag[out] || Object.values(i.equip).includes(out);
-  // show each gear line up to the next level you don't own yet, plus supplies
+  // each gear slot shows only its next upgrade (it replaces what you wear), plus supplies
   const shown = CRAFTS.filter((c) => {
     const d = item(c.out);
-    if (!d.slot) return true;
-    if (have(c.out)) return false;
-    const prev = `${d.slot}:${d.level! - 1}`;
-    return d.level === 1 || have(prev);
+    return !d.slot || c.out === `${d.slot}:${(i.equip[d.slot] ? item(i.equip[d.slot]!).level! : 0) + 1}`;
   });
   return (
-    <Card title="🔨 Workbench" sub="craft with your own items and 💰 wages — better gear needs the Forge">
+    <Card title="🔨 Workbench" sub="your own items and 💰 wages — gear upgrades what you wear; better tiers need the Forge">
       <div className="item-grid">
         {shown.map((c) => {
           const d = item(c.out);
           const needOk = !c.needs || effLevel(town.buildings[c.needs.building], now) >= c.needs.level;
-          const ok = needOk && hasItems(i.bag, c.items) && i.wages >= c.wages && fits(i.bag, { [c.out]: 1 }, BAG_SLOTS);
+          const ok = needOk && hasItems(i.bag, c.items) && i.wages >= c.wages && (!!d.slot || fits(i.bag, { [c.out]: 1 }, BAG_SLOTS));
           return (
             <div key={c.out} className="item">
               <span className="icon">{d.icon}</span>
               <b>{d.name}</b>
               <small>{d.blurb}</small>
               <small>{fmtItems(c.items)} · 💰{c.wages}{c.needs && ` · ${BUILDING_DEFS[c.needs.building].name} ${c.needs.level}`}</small>
-              <button className="small" disabled={!ok} onClick={() => act((t) => actions.craft(t, me.id, c.out, Date.now()), `Crafted ${d.icon} ${d.name}`)}>Craft</button>
+              <button className="small" disabled={!ok} onClick={() => act((t) => actions.craft(t, me.id, c.out, Date.now()), d.slot ? `Upgraded to ${d.icon} ${d.name} (equipped)` : `Crafted ${d.icon} ${d.name}`)}>{d.slot && d.level! > 1 ? 'Upgrade' : 'Craft'}</button>
             </div>
           );
         })}
