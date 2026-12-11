@@ -157,3 +157,13 @@ describe('mine hazards', () => {
     expect(before - r.energy).toBeGreaterThanOrEqual(25);
   });
 });
+
+describe('sync revs', () => {
+  it('each project contribution bumps rev so queued writes chain', () => {
+    let t = makeTown();
+    t.buildings.townhall.level = 2;
+    t = actions.contribute(t, 'a', 'well', 'stone', 10, T0);
+    t = actions.contribute(t, 'a', 'well', 'stone', 10, T0);
+    expect(t.projects!.well!.rev).toBe(2);
+  });
+});

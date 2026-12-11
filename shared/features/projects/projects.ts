@@ -75,6 +75,7 @@ export const projectActions = {
     p.given[key] = (p.given[key] ?? 0) + give;
     p.by[meId] = (p.by[meId] ?? 0) + points(id, key, give);
     if (Object.entries(def.needs).every(([k, v]) => (p.given[k] ?? 0) >= v)) p.doneAt = now;
+    p.rev++;
     t.projects = { ...t.projects, [id]: p };
     return t;
   },

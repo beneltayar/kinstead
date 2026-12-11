@@ -67,7 +67,8 @@ export const itemActions = {
     if (inv.wages < r.wages) throw new Error('Not enough wages');
     const { slot, level } = item(out);
     // gear is an upgrade of what you wear: tier n needs tier n-1 equipped, which it replaces
-    if (slot && level! > 1 && inv.equip[slot] !== `${slot}:${level! - 1}`) throw new Error(`Equip a ${item(`${slot}:${level! - 1}`).name.toLowerCase()} first`);
+    const worn = slot && inv.equip[slot];
+    if (slot && (worn ? item(worn).level! : 0) !== level! - 1) throw new Error(level! > 1 ? `Equip a ${item(`${slot}:${level! - 1}`).name.toLowerCase()} first` : 'You already wear better');
     removeItems(inv.bag, r.items);
     inv.wages -= r.wages;
     if (slot) inv.equip[slot] = out;

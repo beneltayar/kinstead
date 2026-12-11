@@ -9,6 +9,7 @@ import { PlayScreen } from './features/skills/PlayScreen.tsx';
 import { StorageCard, WorkbenchCard } from './features/items/TownHallCards.tsx';
 import { MarketCards } from './features/items/MarketCards.tsx';
 import { ProjectsCard } from './features/projects/ProjectsCard.tsx';
+import { RecordsCard } from './features/town/RecordsCard.tsx';
 
 interface Props { ctx: Ctx; id: BuildingId; onClose: () => void; setFullscreen: (f: boolean) => void }
 
@@ -47,7 +48,7 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
       {skill && lvl > 0 && <SkillCard ctx={ctx} skill={skill} onPlay={play} />}
       {skill === 'farming' && lvl > 0 && <FarmView ctx={ctx} />}
       {id === 'mine' && lvl > 0 && <IdleCard ctx={ctx} id={id} />}
-      {id === 'townhall' && lvl > 0 && <><ProjectsCard ctx={ctx} /><StorageCard ctx={ctx} /><WorkbenchCard ctx={ctx} /></>}
+      {id === 'townhall' && lvl > 0 && <><ProjectsCard ctx={ctx} /><StorageCard ctx={ctx} /><WorkbenchCard ctx={ctx} /><RecordsCard ctx={ctx} /></>}
       {id === 'market' && lvl > 0 && <MarketCards ctx={ctx} />}
       <ConstructionCard ctx={ctx} id={id} />
       {skill && lvl > 0 && <><ToolCard ctx={ctx} skill={skill} /><PerksCard ctx={ctx} skill={skill} /></>}
