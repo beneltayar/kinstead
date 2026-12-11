@@ -2,7 +2,7 @@
 import { RES_ICON, type Resource } from '../core/resources.ts';
 import { SKILLS, SKILL_ICON, TIERS, levelFromXp, xpForLevel } from '../core/skills.ts';
 import type { Player, Town } from '../core/town.ts';
-import { BUILDING_DEFS, SKILL_BUILDING, type BuildingId, TOWNHALL_MAX, effLevel, isBuilding, upgradeCost } from './town/buildings.ts';
+import { BUILDING_DEFS, SKILL_BUILDING, type BuildingId, TOWNHALL_MAX, effLevel, postOf, isBuilding, upgradeCost } from './town/buildings.ts';
 import { VEIN_SIZE, dailyVein } from './mine/engine.ts';
 import { mineDepth } from './mine/defs.ts';
 import { SEEDS } from './farm/defs.ts';
@@ -22,6 +22,8 @@ export function goals(t: Town, me: Player, now: number): Goal[] {
   // first steps for a new player
   const untried = SKILLS.find((s) => !me.xp[s] && effLevel(t.buildings[SKILL_BUILDING[s]], now) > 0);
   if (untried) out.push({ icon: SKILL_ICON[untried], text: `Start here: try the ${BUILDING_DEFS[SKILL_BUILDING[untried]].name} — ${BUILDING_DEFS[SKILL_BUILDING[untried]].blurb}`, kind: 'now', open: SKILL_BUILDING[untried] });
+  if (!postOf(me) && effLevel(t.buildings.mine, now) > 0)
+    out.push({ icon: '👷', text: 'Pick a building to work at — it makes extra for the town while you\'re away', kind: 'today', open: 'mine' });
   // now (farm and mine needs already show on the map)
   const mineLvl = effLevel(t.buildings.mine, now);
   if (mineLvl > 0) {
