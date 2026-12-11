@@ -167,3 +167,10 @@ describe('sync revs', () => {
     expect(t.projects!.well!.rev).toBe(2);
   });
 });
+
+describe('records', () => {
+  it('a run stores your deepest dive', () => {
+    const t = actions.applyRun(makeTown(), 'a', 'mining', { gain: {}, cost: {}, xp: 5, depth: 23 }, 1);
+    expect((t.players[0].state.best as Record<string, number>).depth).toBe(23);
+  });
+});

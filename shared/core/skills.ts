@@ -56,4 +56,4 @@ export function bestMentor(town: { players: { id: string; name: string; xp: Reco
 }
 
 /** A finished run: resources, xp, and items found (`items`) or used up (`used`). */
-export interface RunResult { gain: Delta; cost: Delta; xp: number; items?: Record<string, number>; used?: Record<string, number> }
+export interface RunResult { gain: Delta; cost: Delta; xp: number; items?: Record<string, number>; used?: Record<string, number>; depth?: number }

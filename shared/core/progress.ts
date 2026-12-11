@@ -8,6 +8,9 @@ import { earnWages } from '../features/items/actions.ts';
 /** Your best single run in a skill (raw xp, before bonuses) — beat it for a celebration. */
 export const bestRun = (p: Town['players'][number], s: Skill) => ((p.state.best as Record<string, number> | undefined)?.[s] ?? 0);
 
+/** Deepest you've ever dug (m). */
+export const bestDepth = (p: Town['players'][number]) => ((p.state.best as Record<string, number> | undefined)?.depth ?? 0);
+
 export const progressActions = {
   applyRun(town: Town, meId: string, skill: Skill, r: RunResult, mentorMult: number): Town {
     const t = clone(town);
@@ -18,6 +21,7 @@ export const progressActions = {
     me.xp[skill] += xp;
     earnWages(me, xp);
     if (r.xp > bestRun(me, skill)) me.state = { ...me.state, best: { ...(me.state.best as object), [skill]: r.xp } };
+    if ((r.depth ?? 0) > bestDepth(me)) me.state = { ...me.state, best: { ...(me.state.best as object), depth: r.depth } };
     const inv = invMut(me);
     if (r.used) removeItems(inv.bag, r.used);
     if (r.items) addItems(inv.bag, r.items, BAG_SLOTS);

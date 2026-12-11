@@ -83,7 +83,7 @@ export interface MineRun {
   energy: number; maxEnergy: number;
   lastT: number;
   carried: Record<string, number>; carriedXp: number; // backpack: lost if you pass out
-  carriedItems: Record<string, number>; bankedItems: Record<string, number>; snacksEaten: number;
+  carriedItems: Record<string, number>; bankedItems: Record<string, number>; snacksEaten: number; deepest: number;
   banked: Record<string, number>; bankedXp: number; // deposited at the cart: safe
   over: boolean; failed: boolean; lost: Record<string, number>;
   startedAt: number;
@@ -99,7 +99,7 @@ export function createRun(p: MineParams, now: number): MineRun {
     swingMs: p.stats.swingMs, moveMs: p.stats.moveMs,
     nextSwing: 0, nextMove: 0, nextFall: 0,
     energy: maxEnergy, maxEnergy, lastT: now,
-    carried: {}, carriedXp: 0, banked: {}, bankedXp: 0, carriedItems: {}, bankedItems: {}, snacksEaten: 0,
+    carried: {}, carriedXp: 0, banked: {}, bankedXp: 0, carriedItems: {}, bankedItems: {}, snacksEaten: 0, deepest: 0,
     over: false, failed: false, lost: {},
     startedAt: now,
   };
@@ -154,6 +154,7 @@ export function act(r: MineRun, dx: number, dy: number, now: number): ActResult 
 /** Advance time: energy drain, gravity, depositing at the cart, passing out. */
 export function tick(r: MineRun, now: number): { deposited?: boolean; failed?: boolean } {
   if (r.over) return {};
+  r.deepest = Math.max(r.deepest, depthOf(r));
   spend(r, (ENERGY_PER_SECOND * (now - r.lastT)) / 1000);
   r.lastT = now;
   if (now >= r.nextFall && now >= r.nextMove && !isSolid(r, r.px, r.py + 1) && !r.ladders.has(`${r.px},${r.py}`)) {
@@ -184,7 +185,7 @@ export function runValue(r: MineRun, raw: Record<string, number>): Delta {
 export function runResult(r: MineRun): RunResult {
   return {
     gain: runValue(r, r.banked), cost: {}, xp: Math.floor(r.bankedXp * TIERS[r.p.tier].xpMult),
-    items: r.bankedItems, used: r.snacksEaten ? { snack: r.snacksEaten } : undefined,
+    items: r.bankedItems, used: r.snacksEaten ? { snack: r.snacksEaten } : undefined, depth: r.deepest,
   };
 }
 
