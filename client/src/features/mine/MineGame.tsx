@@ -127,13 +127,16 @@ export function MineGame({ onDone, record, ...params }: Props) {
           const sz = t === Tile.Ore || t === Tile.Gem ? 6 : 4;
           if (t === Tile.Gem) { ctx.beginPath(); ctx.moveTo(x * T + sx + 3, y * T + sy); ctx.lineTo(x * T + sx + 6, y * T + sy + 3); ctx.lineTo(x * T + sx + 3, y * T + sy + 6); ctx.lineTo(x * T + sx, y * T + sy + 3); ctx.fill(); }
           else ctx.fillRect(x * T + sx, y * T + sy, sz, sz);
+          if (t === Tile.Ore) { ctx.fillStyle = '#ffd9a0'; ctx.fillRect(x * T + sx, y * T + sy, 2, 2); }
         }
         if (t === Tile.Chest) {
           ctx.fillStyle = '#7a5230'; ctx.fillRect(x * T + 5, y * T + 10, T - 10, T - 14);
           ctx.fillStyle = '#c8902f'; ctx.fillRect(x * T + 5, y * T + 10, T - 10, 4); ctx.fillRect(x * T + T / 2 - 2, y * T + 14, 4, 5);
         }
         if (y === SURFACE && (t === Tile.Dirt || t === Tile.Stone)) { ctx.fillStyle = '#6fae4f'; ctx.fillRect(x * T, y * T, T, 6); }
-        ctx.strokeStyle = '#00000022'; ctx.strokeRect(x * T + 0.5, y * T + 0.5, T - 1, T - 1);
+        // bevel: lit top-left edge, shaded bottom-right edge, so blocks read as chunky stones
+        ctx.fillStyle = '#ffffff22'; ctx.fillRect(x * T, y * T, T, 3); ctx.fillRect(x * T, y * T, 3, T);
+        ctx.fillStyle = '#00000038'; ctx.fillRect(x * T, y * T + T - 3, T, 3); ctx.fillRect(x * T + T - 3, y * T, 3, T);
         const dmg = r.dmg.get(`${x},${y}`);
         if (dmg) {
           ctx.strokeStyle = '#1b1512'; ctx.lineWidth = 2; ctx.beginPath();
