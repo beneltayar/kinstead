@@ -148,4 +148,4 @@ app.post('/api/towns/:code/upgrade-tool', (req, res) => {
 });
 
 const PORT = Number(process.env.API_PORT ?? 3001);
-app.listen(PORT, () => console.log(`Hearthvale server on http://localhost:${PORT}`));
+app.listen(PORT, () => console.log(`Kinstead server on http://localhost:${PORT}`));

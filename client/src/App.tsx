@@ -31,7 +31,7 @@ function Lobby({ onEnter }: { onEnter: (s: Session) => void }) {
 
   return (
     <div className="lobby">
-      <h1>🏡 Hearthvale</h1>
+      <h1>🏡 Kinstead</h1>
       <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
       <div className="card">
         <h3>Found a new town</h3>

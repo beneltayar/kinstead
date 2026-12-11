@@ -1,4 +1,4 @@
-# Hearthvale
+# Kinstead
 
 Cozy async town-building game for couples & small groups. See [VISION.md](VISION.md).
 

@@ -27,7 +27,7 @@ export const api = {
     call<{ town: Town }>('POST', `/towns/${s.code}/upgrade-tool`, { playerId: s.playerId, skill }),
 };
 
-const KEY = 'hearthvale.session';
+const KEY = 'kinstead.session';
 export const loadSession = (): Session | null => JSON.parse(localStorage.getItem(KEY) ?? 'null');
 export const saveSession = (s: Session | null) =>
   s ? localStorage.setItem(KEY, JSON.stringify(s)) : localStorage.removeItem(KEY);
