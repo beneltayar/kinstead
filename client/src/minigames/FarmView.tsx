@@ -3,7 +3,7 @@
 // for slower, bigger crops. Tap a tile to do the next thing it needs.
 import { useState } from 'react';
 import {
-  FARM_COLS, canAfford, FERTILIZER_COST, FERTILIZER_LEVEL, SEEDS, SOIL_NAMES, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN, actions,
+  FARM_COLS, canAfford, harvestResult, FERTILIZER_COST, FERTILIZER_LEVEL, SEEDS, SOIL_NAMES, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN, actions,
   effLevel, farmSize, fmtDelta, isRaining, levelFromXp, nextWeatherChange, soilGrade, terrainAt, tileView, tillMs,
   wateringMs, workSlots, type SeedId, type Town,
 } from '../../../shared/game.ts';
@@ -103,17 +103,21 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
             <button key={id} className={`seed ${seed === id && !fert ? 'on' : ''}`} disabled={locked || broke}
               onClick={() => { setSeed(id); setFert(false); }}
               title={`Grows in ${fmtDur(s.growMs)} · base yield ${s.yield}🌾 · needs ${SOIL_NAMES[s.minSoil].toLowerCase()}+ ${fmtDelta(s.cost) && '· costs ' + fmtDelta(s.cost)}`}>
-              {locked ? '🔒' : s.icon} {s.name} <small>{locked ? `lv ${s.minLevel}` : `${fmtDur(s.growMs)} · ${SOIL_NAMES[s.minSoil].split(' ')[0]}+`}</small>
+              {locked ? '🔒' : s.icon} {s.name}
+              <small>{locked ? `lv ${s.minLevel}` : `${fmtDur(s.growMs)} · ${SOIL_NAMES[s.minSoil].split(' ')[0]}+ soil`}</small>
+              <small className="yield">→ {fmtDelta(harvestResult(id, s.minSoil, lvl, hoe).gain)}{fmtDelta(s.cost) && ` · costs ${fmtDelta(s.cost)}`}</small>
             </button>
           );
         })}
         <button className={`seed ${fert ? 'on' : ''}`} disabled={lvl < FERTILIZER_LEVEL || !canAfford(town.resources, FERTILIZER_COST)} onClick={() => setFert((f) => !f)}
           title={`Halves remaining grow time · costs ${fmtDelta(FERTILIZER_COST)}`}>
           {lvl < FERTILIZER_LEVEL ? '🔒' : '🧪'} Fertilizer <small>{lvl < FERTILIZER_LEVEL ? `lv ${FERTILIZER_LEVEL}` : fmtDelta(FERTILIZER_COST)}</small>
+          <small className="yield">→ grows 2× faster</small>
         </button>
         <button className={`seed ${mode === 'sprinkler' ? 'on' : ''}`} disabled={lvl < SPRINKLER_LEVEL || !canAfford(town.resources, SPRINKLER_COST)}
           onClick={() => setMode((m) => (m === 'sprinkler' ? 'plant' : 'sprinkler'))} title="Keeps a tile wet forever">
           {lvl < SPRINKLER_LEVEL ? '🔒' : '🚿'} Sprinkler <small>{lvl < SPRINKLER_LEVEL ? `lv ${SPRINKLER_LEVEL}` : fmtDelta(SPRINKLER_COST)}</small>
+          <small className="yield">→ tile always wet</small>
         </button>
       </div>
 
@@ -145,7 +149,8 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
             label = v.ripe ? 'Harvest!' : v.wet ? `${fmtDur(v.need - (v.grownNow ?? 0))}${v.fert ? ' 🧪' : ''}` : '💧 Water me';
           }
           return (
-            <button key={tile.idx} className={`ftile ${cls}`} onClick={() => tap(tile.idx)} title={td.name}>
+            <button key={tile.idx} className={`ftile ${cls}`} onClick={() => tap(tile.idx)}
+              title={v.s === 'growing' ? `${SEEDS[v.seed].name} → ${fmtDelta(harvestResult(v.seed, soilGrade(v), lvl, hoe).gain)}` : td.name}>
               {v.spr && <span className="fspr">🚿</span>}
               <span className="ficon">{icon}</span>
               <span className="flabel">{label}</span>
