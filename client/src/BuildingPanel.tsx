@@ -3,7 +3,7 @@ import { useState } from 'react';
 import {
   BUILDING_DEFS, RECIPES, SKILL_ICON, TIERS, TOOL_NAMES, actions, buildDurationMs, canAfford, effLevel, fmtDelta,
   isBuilding, isUnlocked, levelFromXp, maxCrafts, maxLevel, bestMentor, pendingProduction, toolBonus, toolCost,
-  upgradeCost, xpForLevel, craftResult, PERKS, PERK_DEFS, perkEffect, perkLevel, perkNextAt, mineDepth, TOOL_CURRENCIES, RES_ICON, type BuildingId, type RunResult, type Skill,
+  upgradeCost, xpForLevel, craftResult, PERKS, PERK_DEFS, perkEffect, perkLevel, perkNextAt, perkUnlockLevel, mineDepth, TOOL_CURRENCIES, RES_ICON, type BuildingId, type RunResult, type Skill,
 } from '../../shared/game.ts';
 import * as api from './api.ts';
 import type { Ctx } from './App.tsx';
@@ -171,12 +171,23 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
             </div>
             {PERKS.some((k) => PERK_DEFS[k].skill === skill) && (
               <div className="card">
-                <h3>⭐ Skill perks <small>improve automatically as your {skill} levels up</small></h3>
+                <h3>⭐ Skill perks <small>level up automatically with your {skill}</small></h3>
                 {PERKS.filter((k) => PERK_DEFS[k].skill === skill).map((k) => {
                   const d = PERK_DEFS[k];
                   const lv = perkLevel(k, me);
+                  const nextAt = perkNextAt(k, me);
+                  // progress (in skill xp) from the level that granted this perk level to the next one
+                  const lo = xpForLevel(perkUnlockLevel(k, lv)), hi = xpForLevel(nextAt);
+                  const pctP = Math.max(0, Math.min(100, ((me.xp[skill] - lo) / (hi - lo)) * 100));
                   return (
-                    <p key={k}>{d.icon} <b>{d.name}</b>: {perkEffect(k, lv)} <small>· next: {perkEffect(k, lv + 1)} at {skill} lv {perkNextAt(k, me)}</small></p>
+                    <div key={k} className="perk">
+                      <div className="perk-head">
+                        <span>{d.icon} <b>{d.name}</b></span>
+                        <span className="badge">Lv {lv}</span>
+                      </div>
+                      <div className="xpbar thin"><div style={{ width: `${pctP}%` }} /></div>
+                      <small>{perkEffect(k, lv)} → <b>{perkEffect(k, lv + 1)}</b> at {skill} lv {nextAt}</small>
+                    </div>
                   );
                 })}
               </div>

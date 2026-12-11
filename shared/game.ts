@@ -373,6 +373,8 @@ export function perkLevel(k: PerkId, p: Player): number {
   const { first, every } = PERK_PACE[k];
   return lvl < first ? 0 : 1 + Math.floor((lvl - first) / every);
 }
+/** Skill level at which perk level `lv` is reached (lv 0 = from the start). */
+export const perkUnlockLevel = (k: PerkId, lv: number) => (lv <= 0 ? 1 : PERK_PACE[k].first + (lv - 1) * PERK_PACE[k].every);
 /** Skill level at which the next perk level arrives. */
 export function perkNextAt(k: PerkId, p: Player): number {
   const { first, every } = PERK_PACE[k];

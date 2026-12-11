@@ -123,3 +123,19 @@ button:disabled, button.secondary:disabled, .seed:disabled, .seed.on:disabled {
 .energy > div { height: 100%; background: linear-gradient(90deg, #5fb8e8, #8fd6f5); transition: width 0.2s; }
 .energy > div.low { background: linear-gradient(90deg, #d9534f, #f08a5d); animation: pulse 0.8s infinite; }
 .energy > span { position: absolute; inset: 0; text-align: center; font-size: 0.75rem; line-height: 18px; color: white; font-weight: 700; }
+
+/* Card section titles: clearly separated from content */
+.card > h3:first-child, .card > .row:first-child {
+  border-bottom: 1px solid #ecdfcc; padding-bottom: 0.45rem; margin: 0 0 0.25rem;
+}
+.card > h3:first-child, .card > .row:first-child h3 {
+  font-size: 0.82rem; letter-spacing: 0.06em; text-transform: uppercase; color: #8a5a35;
+}
+.card > h3:first-child small, .card > .row:first-child h3 small { text-transform: none; letter-spacing: 0; font-size: 0.8rem; }
+
+/* Perks: each a mini-level with its own bar */
+.perk { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.45rem 0.6rem; background: #f8f0e3; border-radius: 10px; }
+.perk-head { display: flex; justify-content: space-between; align-items: center; }
+.badge { background: var(--accent); color: white; font-size: 0.75rem; font-weight: 700; padding: 0.1rem 0.5rem; border-radius: 999px; }
+.xpbar.thin { height: 6px; }
+.xpbar.thin > div { background: linear-gradient(90deg, #c0713a, #e9a15e); }

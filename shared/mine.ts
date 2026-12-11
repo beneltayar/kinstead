@@ -103,6 +103,7 @@ export function act(r: MineRun, dx: number, dy: number, now: number): ActResult 
   if (dx) r.facing = dx;
   const t = r.grid[ty]?.[tx];
   if (t === undefined || t === Tile.Wall) return null;
+  if (ty < SURFACE - 1) return null; // can't climb into the sky
   if (t === Tile.Air) {
     if (now < r.nextMove) return null;
     r.nextMove = now + r.moveMs;
