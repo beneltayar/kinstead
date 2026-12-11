@@ -27,3 +27,14 @@ Shares the Supabase project with group_game, in its own `kinstead` schema. Rules
 New migration → add a file under `supabase/migrations/` and run it in the Supabase SQL editor.
 
 Pushing to `main` deploys to GitHub Pages (repo variables `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`).
+
+## Pacing simulator
+
+```
+npm run sim
+npm run sim -- --days 30 --players 4 --sessions 3 --minutes 15 --hit 0.6 --seed 2
+```
+
+Simulated players check in on a schedule, do farm chores, buy upgrades greedily and play mini-games
+using the real rules in `shared/`. The mine is played by a headless bot on the shared engine
+(`shared/mine.ts`); reflex games use an assumed hit rate. Prints a milestone timeline.
