@@ -31,7 +31,7 @@ export const displayName = (s: AuthSession) => {
 async function retry<R extends { error: { code?: string } | null }>(req: () => PromiseLike<R>): Promise<R> {
   for (let tries = 0; ; tries++) {
     const r = await req();
-    if (!r.error || r.error.code === 'PGRST202' || tries >= 3) return r;
+    if (!r.error || r.error.code || tries >= 3) return r; // a server answer (has a code) won't change: only network failures retry
     await new Promise((ok) => setTimeout(ok, 1000 * 2 ** tries));
   }
 }
