@@ -8,6 +8,7 @@ Owner: the "board" (you) · Maintained by: product/dev (Claude). Update this whe
 2. **Always a next goal.** Every check-in should show 1–3 concrete goals: one quick (minutes),
    one medium (today), one big (this week, shared with the town).
 3. **Together > alone.** Shared goals beat personal ones; personal progress should help the town.
+   Every skill must move the Town Hall forward (it needs refined goods, not just raw stone).
    Nobody should benefit from waiting for others to grind (wages vs. coins).
 4. **Risk is fun.** Push-your-luck choices (dive deeper, bank or keep going) create stories.
 5. **Celebrate.** Milestones, records and rare finds get a moment (toast, feed line, map change).
@@ -20,7 +21,8 @@ Owner: the "board" (you) · Maintained by: product/dev (Claude). Update this whe
 - Big ideas go in the backlog below first; build the smallest version that tests the fun.
 
 ## Pacing targets (2 players, 5×10 min/day)
-TH2 day 1 · TH3 day 3–4 · TH4 ~day 9 · TH5 ~day 20 · skill 10 in ~1 week · skill 20 in ~3–4 weeks.
+TH2 day 1 · TH3 day 4–5 · TH4 ~day 8–9 · TH5 ~day 18–20; 4 players always a bit faster than 2.
+The sim bot plays sensibly (crafts what the town needs); a wasteful bot hides balance problems. · skill 10 in ~1 week · skill 20 in ~3–4 weeks.
 
 ## Roadmap
 ### Done
