@@ -34,7 +34,7 @@ export const TOWNHALL_MAX = 5;
 export const STARTING_BUILDINGS: BuildingId[] = ['townhall', 'mine', 'farm'];
 
 /** Town Hall cost multiplier by current level — the main pacing knob (tune with `npm run sim`). */
-export const TOWNHALL_COST_MULT = [1, 4.3, 22, 320, 1400];
+export const TOWNHALL_COST_MULT = [1, 4.3, 22, 130, 640];
 
 export function upgradeCost(id: BuildingId, currentLevel: number): Delta {
   // The Town Hall gates everything, so it climbs steeper than other buildings.
@@ -44,9 +44,11 @@ export function upgradeCost(id: BuildingId, currentLevel: number): Delta {
   // Town coins (from the Market) for upgrades past level 1: the shared currency's big sink.
   if (currentLevel >= 2 && id !== 'market') out.coins = Math.round(100 * 2.7 ** (currentLevel - 2));
   // Later levels need refined goods, so the whole chain matters.
-  if (currentLevel >= 2) out.bars = (out.bars ?? 0) + Math.round(15 * 2.5 ** (currentLevel - 2));
-  if (currentLevel >= 3) out.gear = (out.gear ?? 0) + Math.round(10 * 2.5 ** (currentLevel - 3));
-  if (currentLevel >= 3) out.meals = (out.meals ?? 0) + Math.round(10 * 2.5 ** (currentLevel - 3));
+  // (a real share of the cost: every skill should move the town forward, not just mining)
+  if (currentLevel >= 2) out.bars = (out.bars ?? 0) + Math.round(40 * 3.5 ** (currentLevel - 2));
+  if (currentLevel >= 2) out.flour = (out.flour ?? 0) + Math.round(30 * 3.5 ** (currentLevel - 2));
+  if (currentLevel >= 3) out.gear = (out.gear ?? 0) + Math.round(30 * 3.5 ** (currentLevel - 3));
+  if (currentLevel >= 3) out.meals = (out.meals ?? 0) + Math.round(30 * 3.5 ** (currentLevel - 3));
   return out;
 }
 
