@@ -42,6 +42,7 @@ a jsonb blob, or a new entity `kind` in a generic entities table). A new table i
 An action is a pure function `(state, args, now, rng) → { patch, effects }` where effects are
 generic ops: `addRes(delta)`, `setPlayer(patch)`, `casEntity(id, rev, state)`, `event(...)`.
 The client applies them optimistically and **one generic sync layer** persists ops.
+Actions never touch an entity's `rev`: `act()` bumps every changed entity (`withBumpedRevs`).
 Never write a hand-made server mirror per action (today's `api.ts` pattern — being retired).
 
 ### Stats & modifiers (equipment, boosts, perks, mentoring…)
