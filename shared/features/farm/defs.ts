@@ -56,7 +56,5 @@ export const workSlots = (farmingLevel: number) => 1 + Math.floor(farmingLevel /
 
 // ---------- Water & weather ----------
 
-/** How long watered soil stays wet, by Watering Can level. */
-export const wateringMs = (can: number) => Math.round(Math.min(60, 1.5 ** can) * 60_000); // 1m, 1.5m, 2.25m… capped at 1h
 export const SPRINKLER_COST: Delta = { bars: 6, stone: 20 };
 export const SPRINKLER_LEVEL = 3; // farming level needed

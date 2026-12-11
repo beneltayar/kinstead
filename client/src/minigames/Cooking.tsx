@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { NoInputs, type CraftProps } from './common.tsx';
+import { COOKING } from '../../../shared/game.ts';
 
-const SECONDS = 30;
+const SECONDS = COOKING.seconds;
 const INGREDIENTS = ['🥣', '🌾', '🧂', '🧈', '🥚', '🧅'];
 
 /** Memorize the order, then add the ingredients in that order. */
 export function Cooking({ tier, max, onDone }: CraftProps) {
-  const len = 3 + tier;
+  const len = COOKING.length(tier);
   const pool = INGREDIENTS.slice(0, 4 + Math.min(2, tier));
   const newOrder = () => Array.from({ length: len }, () => pool[Math.floor(Math.random() * pool.length)]);
   const [order, setOrder] = useState(newOrder);

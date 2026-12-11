@@ -13,7 +13,6 @@ button {
   background: var(--accent); color: white; border: 0; border-radius: 8px;
   padding: 0.5em 0.8em; cursor: pointer; font: inherit; touch-action: manipulation;
 }
-button:disabled { background: #cdbfae; cursor: not-allowed; }
 button.secondary { background: #6b5a48; }
 button.small { padding: 0.25em 0.5em; }
 button.link { background: none; color: var(--muted); text-decoration: underline; }
@@ -124,14 +123,6 @@ button:disabled, button.secondary:disabled, .seed:disabled, .seed.on:disabled {
 .energy > div.low { background: linear-gradient(90deg, #d9534f, #f08a5d); animation: pulse 0.8s infinite; }
 .energy > span { position: absolute; inset: 0; text-align: center; font-size: 0.75rem; line-height: 18px; color: white; font-weight: 700; }
 
-/* Card section titles: clearly separated from content */
-.card > h3:first-child, .card > .row:first-child {
-  border-bottom: 1px solid #ecdfcc; padding-bottom: 0.45rem; margin: 0 0 0.25rem;
-}
-.card > h3:first-child, .card > .row:first-child h3 {
-  font-size: 0.82rem; letter-spacing: 0.06em; text-transform: uppercase; color: #8a5a35;
-}
-.card > h3:first-child small, .card > .row:first-child h3 small { text-transform: none; letter-spacing: 0; font-size: 0.8rem; }
 
 /* Perks: each a mini-level with its own bar */
 .perk { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.45rem 0.6rem; background: #f8f0e3; border-radius: 10px; }

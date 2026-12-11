@@ -10,6 +10,7 @@ export * from './core/perks.ts';
 export * from './core/stats.ts';
 export * from './features/town/buildings.ts';
 export * from './features/crafting/crafting.ts';
+export * from './features/crafting/games.ts';
 export * from './features/farm/defs.ts';
 export * from './features/farm/weather.ts';
 export * from './features/farm/actions.ts';

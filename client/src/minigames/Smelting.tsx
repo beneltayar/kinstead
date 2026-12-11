@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { NoInputs, type CraftProps } from './common.tsx';
+import { SMELTING } from '../../../shared/game.ts';
 
-const SECONDS = 25;
+const SECONDS = SMELTING.seconds;
 
 /** Hold the bellows to heat the furnace; keep the temperature inside the moving zone. */
 export function Smelting({ tier, max, onDone }: CraftProps) {
@@ -12,7 +13,7 @@ export function Smelting({ tier, max, onDone }: CraftProps) {
   const [left, setLeft] = useState(SECONDS);
   const held = useRef(false);
   const st = useRef({ temp: 20, zone: 50, zv: 0.15, progress: 0, bars: 0, t: 0, done: false });
-  const width = 18 - tier * 3;
+  const width = SMELTING.zoneWidth(tier);
 
   useEffect(() => {
     if (max === 0) return;
@@ -26,7 +27,7 @@ export function Smelting({ tier, max, onDone }: CraftProps) {
       s.zone += s.zv * (1 + tier * 0.6);
       if (s.zone < 25 || s.zone > 80 || Math.random() < 0.01) s.zv *= -1;
       if (Math.abs(s.temp - s.zone) < width / 2) {
-        s.progress += dt / 1.4;
+        s.progress += dt / SMELTING.secsPerBar;
         if (s.progress >= 1) { s.progress = 0; s.bars++; setBars(s.bars); }
       }
       setTemp(s.temp); setZone(s.zone); setProgress(s.progress);

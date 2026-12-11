@@ -3,7 +3,7 @@
 // game code reads stats(), never the sources. To add a new source, add a provider.
 import { SKILLS, bestMentor, levelFromXp, toolBonus, type Skill } from './skills.ts';
 import type { Player, Town } from './town.ts';
-import { perkLevel } from './perks.ts';
+import { PERKS, PERK_DEFS, perkLevel, type PerkId } from './perks.ts';
 
 type SkillStat = `yield.${Skill}` | `xp.${Skill}`;
 export type StatId = 'swingMs' | 'moveMs' | 'pickPower' | 'maxEnergy' | 'wateringMs' | SkillStat;
@@ -26,11 +26,10 @@ const tools: StatProvider = ({ player }) => [
   { stat: 'pickPower', add: 0.5 * player.tools.mining, source: 'Pickaxe' },
   ...SKILLS.map((s): Modifier => ({ stat: `yield.${s}`, mult: toolBonus(player.tools[s]), source: 'Tool' })),
 ];
-const perks: StatProvider = ({ player }) => [
-  { stat: 'swingMs', mult: 0.8 ** perkLevel('swing', player), source: 'Swing speed' },
-  { stat: 'moveMs', mult: 0.8 ** perkLevel('stride', player), source: 'Footwork' },
-  { stat: 'wateringMs', mult: 1.5 ** perkLevel('can', player), source: 'Watering' },
-];
+const perks: StatProvider = ({ player }) => PERKS.flatMap((k): Modifier[] => {
+  const d = PERK_DEFS[k];
+  return d.stat && d.mult ? [{ stat: d.stat, mult: d.mult ** perkLevel(k, player), source: d.name }] : [];
+});
 const skillLevels: StatProvider = ({ player }) => [
   { stat: 'maxEnergy', add: 5 * (levelFromXp(player.xp.mining) - 1), source: 'Mining level' },
 ];
@@ -48,6 +47,24 @@ export function modifiers(town: Town, playerId: string, now: number): Modifier[]
   return STAT_PROVIDERS.flatMap((p) => p({ town, player, now }));
 }
 
+function finish(id: StatId, v: number) {
+  const def = STAT_DEFS[id];
+  if (def.min !== undefined) v = Math.max(def.min, v);
+  if (def.max !== undefined) v = Math.min(def.max, v);
+  return def.round ? Math.round(v) : v;
+}
+
+const fmtStat = (id: StatId, v: number) => {
+  if (id === 'wateringMs') { const s = v / 1000; return s < 60 ? `${s}s wet` : s % 60 ? `${Math.floor(s / 60)}m ${Math.round(s % 60)}s wet` : `${s / 60}m wet`; }
+  return `${v}ms ${id === 'swingMs' ? 'swings' : 'steps'}`;
+};
+/** What a perk gives at a level on its own (base stat × perk), for display. */
+export function perkEffect(k: PerkId, lvl: number): string {
+  const d = PERK_DEFS[k];
+  if (!d.stat || !d.mult) return lvl ? d.blurb : 'locked';
+  return fmtStat(d.stat, finish(d.stat, STAT_DEFS[d.stat].base * d.mult ** lvl));
+}
+
 export function stats(town: Town, playerId: string, now: number): Stats {
   const mods = modifiers(town, playerId, now);
   const out = {} as Stats;
@@ -55,9 +72,7 @@ export function stats(town: Town, playerId: string, now: number): Stats {
     let v = def.base;
     for (const m of mods) if (m.stat === id && m.add) v += m.add;
     for (const m of mods) if (m.stat === id && m.mult !== undefined) v *= m.mult;
-    if (def.min !== undefined) v = Math.max(def.min, v);
-    if (def.max !== undefined) v = Math.min(def.max, v);
-    out[id] = def.round ? Math.round(v) : v;
+    out[id] = finish(id, v);
   }
   return out;
 }

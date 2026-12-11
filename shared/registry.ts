@@ -1,6 +1,6 @@
 // Shared entities by kind: how town state maps to generic `entities` rows (kind, key, state, rev).
 // A new shared object (raid boss, market stall…) = add a kind here; no migration needed.
-import { BUILDINGS, type Building, type BuildingId } from './features/town/buildings.ts';
+import { BUILDINGS, STARTING_BUILDINGS, type Building, type BuildingId } from './features/town/buildings.ts';
 import { FARM_TILES, type FarmTile, type TileState } from './features/farm/defs.ts';
 import type { Town } from './core/town.ts';
 
@@ -20,7 +20,7 @@ const building: EntityKind = {
     const { rev, ...state } = t.buildings[id];
     return { kind: 'building', key: id, state, rev: rev ?? 0 };
   }),
-  defaults: () => BUILDINGS.map((id) => ({ kind: 'building', key: id, state: { level: 0, readyAt: 0, lastCollected: 0 }, rev: 0 })),
+  defaults: () => BUILDINGS.map((id) => ({ kind: 'building', key: id, state: { level: STARTING_BUILDINGS.includes(id) ? 1 : 0, readyAt: 0, lastCollected: 0 }, rev: 0 })),
   load: (t, rows) => {
     for (const r of rows) if ((BUILDINGS as readonly string[]).includes(r.key))
       t.buildings[r.key as BuildingId] = { ...(r.state as Omit<Building, 'rev'>), rev: r.rev };

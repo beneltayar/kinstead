@@ -8,6 +8,7 @@ import {
   workSlots, perkLevel, stats, type SeedId, type Town,
 } from '../../../shared/game.ts';
 import * as api from '../api.ts';
+import { Card } from '../ui/kit.tsx';
 import type { Ctx } from '../App.tsx';
 import { fmtDur } from '../TownMap.tsx';
 
@@ -68,13 +69,12 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
   const working = town.farm.filter((f) => f.state.s === 'tilling' && f.state.by === me.id && now < f.state.until).length;
 
   return (
-    <div className={`card field-card ${raining ? 'raining' : ''}`}>
+    <Card className={`field-card ${raining ? 'raining' : ''}`} title="🌾 The field" right={
+      <span className={`weather ${raining ? 'rain' : ''}`}>
+        {raining ? `🌧️ Raining${perkLevel('clouds', me) ? ` · stops in ${fmtDur(weatherIn)}` : ''}` : `☀️ Dry${perkLevel('forecast', me) ? ` · rain in ${fmtDur(weatherIn)}` : ''}`}
+      </span>}>
       {raining && <div className="rainfx" aria-hidden>{Array.from({ length: 40 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i * 0.137) % 1}s`, animationDuration: `${0.6 + ((i * 7) % 5) / 10}s` }} />)}</div>}
       <div className="row">
-        <h3>🌾 The field</h3>
-        <span className={`weather ${raining ? 'rain' : ''}`}>
-          {raining ? `🌧️ Raining${perkLevel('clouds', me) ? ` · stops in ${fmtDur(weatherIn)}` : ''}` : `☀️ Dry${perkLevel('forecast', me) ? ` · rain in ${fmtDur(weatherIn)}` : ''}`}
-        </span>
         <small>working {working}/{workSlots(lvl)} tiles · watering lasts {fmtDur(stats(town, me.id, now).wateringMs)}</small>
         <button disabled={!dry.length} onClick={waterAll}>💧 Water all ({dry.length})</button>
       </div>
@@ -148,6 +148,6 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
         Start on the starter plots with quick Sprouts. Clear meadow, rocky ground and forest for richer soil:
         slower crops, much bigger harvests. Tougher land needs a better hoe.
       </p>
-    </div>
+    </Card>
   );
 }

@@ -47,8 +47,6 @@ export function tileView(t: TileState, now: number, idx: number, code: string): 
   if (t.s === 'wild' && terrain === 'plot') return { s: 'tilled', g: 0, ...extras };
   if (t.s === 'tilling' && now >= t.until) return { s: 'tilled', g: TERRAIN[terrain].grade, ...extras };
   if (t.s === 'growing') {
-    const legacy = (t as unknown as { until?: number }).until; // pre-watering crops: just ripen
-    if (t.need === undefined && legacy) return { ...t, ...extras, ripe: now >= legacy, need: 1, grown: now >= legacy ? 1 : 0, grownNow: now >= legacy ? 1 : 0 };
     const g = grownAt(t, now, code);
     return { ...t, ...extras, grownNow: g, ripe: g >= t.need };
   }

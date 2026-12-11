@@ -6,7 +6,7 @@
 import {
   BUILDINGS, BUILDING_DEFS, FARM_TILES, RECIPES, SEEDS, SKILLS, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN, TIERS,
   actions, bestMentor, canAfford, craftResult, effLevel, emptyResources, farmSize, fmtDelta, isBuilding, isUnlocked,
-  levelFromXp, maxCrafts, maxLevel, mineDepth, normalizePlayer, stats, soilGrade, terrainAt, tileView, toolCost,
+  levelFromXp, maxCrafts, maxLevel, mineDepth, normalizePlayer, stats, CRAFT_RUN, soilGrade, terrainAt, tileView, toolCost,
   upgradeCost, workSlots,
   type BuildingId, type Delta, type Player, type RunResult, type SeedId, type Skill, type Town,
 } from '../shared/game.ts';
@@ -157,13 +157,6 @@ function shop(pid: string, now: number): boolean {
   return false;
 }
 
-const CRAFT_MODEL: Record<string, (tier: number) => { attempts: number; secs: number }> = {
-  smelting: () => ({ attempts: 17, secs: 25 }),
-  grinding: (tier) => ({ attempts: Math.floor((20 * (160 + tier * 60)) / 360), secs: 20 }),
-  blacksmithing: () => ({ attempts: 12, secs: 15 }),
-  cooking: (tier) => ({ attempts: Math.floor(30 / (1.2 + (3 + tier) * 1.15)), secs: 30 }),
-};
-
 /** Play one mini-game run; returns ms spent (0 if it couldn't be played). */
 function playOnce(pid: string, skill: Skill, now: number): number {
   const p = me(pid);
@@ -182,7 +175,7 @@ function playOnce(pid: string, skill: Skill, now: number): number {
   } else if (RECIPES[skill]) {
     const max = maxCrafts(town.resources, RECIPES[skill]!);
     if (max === 0) return 0;
-    const m = CRAFT_MODEL[skill](tier);
+    const m = CRAFT_RUN[skill as keyof typeof CRAFT_RUN](tier);
     const hit = HIT || HIT_BY_TIER[tier];
     const successes = Math.min(max, Math.round(m.attempts * hit * (0.85 + rng() * 0.3)));
     r = craftResult(skill, tier, successes, stats(town, pid, now)[`yield.${skill}`]);

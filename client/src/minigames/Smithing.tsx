@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { NoInputs, type CraftProps } from './common.tsx';
+import { SMITHING } from '../../../shared/game.ts';
 
 /** Strike when the needle is in the glowing zone. Each good strike forges one piece. */
 export function Smithing({ tier, max, onDone }: CraftProps) {
-  const strikesMax = Math.min(12, max);
-  const zone = 22 - tier * 4;
-  const speed = 0.9 + tier * 0.35;
+  const strikesMax = Math.min(SMITHING.strikes, max);
+  const zone = SMITHING.zone(tier);
+  const speed = SMITHING.speed(tier);
   const [pos, setPos] = useState(0);
   const [zoneStart, setZoneStart] = useState(40);
   const [strikes, setStrikes] = useState(0);

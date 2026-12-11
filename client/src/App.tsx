@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session as AuthSession } from '@supabase/supabase-js';
 import { RESOURCES, RES_ICON, type BuildingId, type Player, type Town } from '../../shared/game.ts';
 import * as api from './api.ts';
+import { Card } from './ui/kit.tsx';
 import { TownMap } from './TownMap.tsx';
 import { BuildingPanel } from './BuildingPanel.tsx';
 
@@ -47,22 +48,19 @@ function Lobby({ auth, onEnter }: { auth: AuthSession; onEnter: (code: string) =
     <div className="lobby">
       <h1>🏡 Kinstead</h1>
       {towns.length > 0 && (
-        <div className="card">
-          <h3>Your towns</h3>
+        <Card title="Your towns">
           {towns.map((t) => <button key={t.code} onClick={() => onEnter(t.code)}>{t.name}</button>)}
-        </div>
+        </Card>
       )}
       <input placeholder="Your name in town" value={name} onChange={(e) => setName(e.target.value)} />
-      <div className="card">
-        <h3>Found a new town</h3>
+      <Card title="Found a new town">
         <input placeholder="Town name" value={townName} onChange={(e) => setTownName(e.target.value)} />
         <button disabled={!name || !townName} onClick={() => run(api.createTown(townName, name))}>Create</button>
-      </div>
-      <div className="card">
-        <h3>Join a town</h3>
+      </Card>
+      <Card title="Join a town">
         <input placeholder="Town code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().trim())} />
         <button disabled={!name || !code} onClick={() => run(api.joinTown(code, name))}>Join</button>
-      </div>
+      </Card>
       {err && <p className="err">{err}</p>}
       <button className="link" onClick={() => api.signOut()}>Sign out</button>
     </div>

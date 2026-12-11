@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { NoInputs, type CraftProps } from './common.tsx';
+import { GRINDING } from '../../../shared/game.ts';
 
-const SECONDS = 20;
+const SECONDS = GRINDING.seconds;
 
 /** Tap when the marker on the turning millstone passes the top notch. */
 export function Grinding({ tier, max, onDone }: CraftProps) {
@@ -11,8 +12,8 @@ export function Grinding({ tier, max, onDone }: CraftProps) {
   const [left, setLeft] = useState(SECONDS);
   const [flash, setFlash] = useState('');
   const st = useRef({ a: 0, t: 0, flour: 0, done: false });
-  const window_ = 26 - tier * 5; // degrees either side of top
-  const speed = 160 + tier * 60; // deg/s
+  const window_ = GRINDING.window(tier);
+  const speed = GRINDING.speed(tier);
 
   useEffect(() => {
     if (max === 0) return;

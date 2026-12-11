@@ -29,6 +29,8 @@ export const SKILL_BUILDING = Object.fromEntries(
 ) as Record<Skill, BuildingId>;
 
 export const TOWNHALL_MAX = 5;
+/** Built at level 1 in a new town. */
+export const STARTING_BUILDINGS: BuildingId[] = ['townhall', 'mine', 'farm'];
 
 export function upgradeCost(id: BuildingId, currentLevel: number): Delta {
   const m = 1.7 ** currentLevel;
