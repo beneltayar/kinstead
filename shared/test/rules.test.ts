@@ -146,3 +146,14 @@ describe('gear upgrades', () => {
     expect(deepFind(Tile.Ore, 30, 0.01)).toBe('nugget');
   });
 });
+
+describe('mine hazards', () => {
+  it('breaking a gas pocket costs energy', () => {
+    const r = createRun({ tier: 0, depth: 80, seed: 1, stats: { swingMs: 100, moveMs: 100, pickPower: 9, maxEnergy: 100, 'yield.mining': 1 } }, 0);
+    r.grid[r.py + 1][r.px] = Tile.Gas;
+    const before = r.energy;
+    const res = act(r, 0, 1, 1000);
+    expect(res && 'gas' in res && res.gas).toBe(true);
+    expect(before - r.energy).toBeGreaterThanOrEqual(25);
+  });
+});

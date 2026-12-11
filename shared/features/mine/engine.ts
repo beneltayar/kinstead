@@ -13,8 +13,11 @@ export const STATION_X = Math.floor(MINE_W / 2) - 3; // deposit cart on the surf
 export const START_X = Math.floor(MINE_W / 2);
 const FALL_MS = 80;
 
-export enum Tile { Air, Dirt, Stone, Ore, Gem, Wall, Hard, Chest }
-export const HP: Record<Tile, number> = { [Tile.Air]: 0, [Tile.Dirt]: 1, [Tile.Stone]: 2, [Tile.Ore]: 3, [Tile.Gem]: 5, [Tile.Wall]: Infinity, [Tile.Hard]: 4, [Tile.Chest]: 2 };
+/** Gas: a greenish pocket in deep rock — breaking it knocks the wind out of you. */
+export enum Tile { Air, Dirt, Stone, Ore, Gem, Wall, Hard, Chest, Gas }
+export const GAS_DEPTH = 20;
+export const GAS_ENERGY = 25;
+export const HP: Record<Tile, number> = { [Tile.Air]: 0, [Tile.Dirt]: 1, [Tile.Stone]: 2, [Tile.Ore]: 3, [Tile.Gem]: 5, [Tile.Wall]: Infinity, [Tile.Hard]: 4, [Tile.Chest]: 2, [Tile.Gas]: 1 };
 /** Rare finds: deep ore can hold an ore nugget, deep gems a gem shard — the deeper, the likelier. */
 export const DEEP_FIND_DEPTH = 15;
 export function deepFind(t: Tile, depth: number, roll: number): string | undefined {
@@ -44,6 +47,7 @@ export function generate(tier: number, seed: number, maxDepth: number): Tile[][]
       else if (y - SURFACE < 3 && tier === 0) t = Tile.Dirt;
       else if (d > 10 && rand(x >> 1, y >> 1, seed + 9) < 0.07) t = Tile.Air; // caves
       else if (d > 6 && rand(x, y, seed + 21) < 0.004 + d * 0.0001) t = Tile.Chest;
+      else if (d > GAS_DEPTH && rand(x, y, seed + 33) < 0.01 + d * 0.0004) t = Tile.Gas;
       else if (d > 18 && r < 0.006 + d * 0.0004) t = Tile.Gem;
       else if (r < Math.min(0.32, 0.07 + d * 0.004) + (rand(x, y, seed + 3) < 0.3 ? 0.08 : 0)) t = Tile.Ore;
       else if (d > 25 && r > 0.75) t = Tile.Hard;
@@ -105,7 +109,7 @@ export const depthOf = (r: MineRun) => Math.max(0, r.py - SURFACE + 1);
 export const isSolid = (r: MineRun, x: number, y: number) => r.grid[y]?.[x] !== Tile.Air;
 const spend = (r: MineRun, base: number) => { r.energy -= base * depthDrain(depthOf(r)); };
 
-export type ActResult = null | { kind: 'move' } | { kind: 'swing'; broke?: { x: number; y: number; tile: Tile }; found?: string; bagFull?: boolean };
+export type ActResult = null | { kind: 'move' } | { kind: 'swing'; broke?: { x: number; y: number; tile: Tile }; found?: string; bagFull?: boolean; gas?: boolean };
 
 /** Step or swing toward (dx, dy) if that action's cooldown is ready. */
 export function act(r: MineRun, dx: number, dy: number, now: number): ActResult {
@@ -137,6 +141,7 @@ export function act(r: MineRun, dx: number, dy: number, now: number): ActResult 
   if (loot) r.carried[loot] = (r.carried[loot] ?? 0) + 1;
   r.carriedXp += HP[t];
   const broke = { x: tx, y: ty, tile: t };
+  if (t === Tile.Gas) { spend(r, GAS_ENERGY); return { kind: 'swing', broke, gas: true }; }
   const roll = rand(tx, ty, (r.p.seed ?? 0) + 99);
   const find = t === Tile.Chest ? pickLoot(CHEST_LOOT, roll) : deepFind(t, ty - SURFACE, roll);
   if (!find) return { kind: 'swing', broke };

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { depthDrain, fmtDelta, fmtItems, item, type RunResult } from '../../../shared/game.ts';
 import {
-  HP, MINE_H as H, MINE_W as W, STATION_X, SURFACE, Tile, act as mineAct, createRun, eatSnack, depthOf, rand, runResult, runValue, tick,
+  GAS_ENERGY, HP, MINE_H as H, MINE_W as W, STATION_X, SURFACE, Tile, act as mineAct, createRun, eatSnack, depthOf, rand, runResult, runValue, tick,
   type MineParams,
 } from '../../../shared/features/mine/engine.ts';
 
@@ -19,6 +19,7 @@ const COLORS: Record<Tile, [string, string]> = {
   [Tile.Wall]: ['#2f2c2b', '#252322'],
   [Tile.Hard]: ['#56535a', '#47444b'],
   [Tile.Chest]: ['#7d7a78', '#c8902f'],
+  [Tile.Gas]: ['#6f7a66', '#9fd36a'],
 };
 
 /** Rock gets darker and stranger every 15m — you can see how deep you are. */
@@ -54,6 +55,7 @@ export function MineGame({ onDone, ...params }: Props) {
       const { x, y, tile } = res.broke;
       for (let i = 0; i < 8; i++)
         view.current.particles.push({ x: x * T + T / 2, y: y * T + T / 2, vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 4, c: COLORS[tile][1], life: 30 });
+      if (res.gas) flashMsg(`💨 Gas pocket! −${GAS_ENERGY} energy. Watch for greenish rock.`);
       if (res.found) flashMsg(`Found ${item(res.found).icon} ${item(res.found).name}! Deposit it to keep it.`);
       if (res.bagFull) flashMsg('📦 Your bag is full — the chest crumbles.');
       sync();
