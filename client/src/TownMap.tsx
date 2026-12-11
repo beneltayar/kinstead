@@ -29,7 +29,7 @@ const PLOTS: Record<BuildingId, [number, number]> = {
   townhall: [4, 4], mine: [1, 2], farm: [6, 1], smelter: [1, 6], mill: [7, 4], market: [3.3, 1.3], forge: [4, 7.2], kitchen: [7, 7],
 };
 /** Forage spots (index = spot number in shared forage rules). */
-const FORAGE_POS: [number, number][] = [[2.4, 3.3], [6, 5.7], [2.7, 6.9], [5.7, 8.2], [0.7, 5.2]];
+const FORAGE_POS: [number, number][] = [[1.9, 4.4], [6, 5.7], [2.6, 5.6], [6.9, 9.4], [0.7, 5.2]];
 const TREES: [number, number][] = [[0, 0], [0, 4], [3, 0], [8, 0], [8, 2], [0, 8], [2, 8.5], [8.5, 8.5], [5.5, 2.6], [2.6, 4.6]];
 
 export function fmtDur(ms: number) {
