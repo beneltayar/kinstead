@@ -253,3 +253,16 @@ describe('posts', () => {
     expect(t.resources.gear - t0.resources.gear).toBe(3); // never lost to rounding
   });
 });
+
+describe('goals list', () => {
+  it('is capped at four and nudges players without a post, until they take one', () => {
+    const t = makeTown();
+    t.buildings.mine = { level: 1, readyAt: T0, lastCollected: T0 };
+    t.buildings.farm = { level: 1, readyAt: T0, lastCollected: T0 };
+    const me = t.players[0];
+    expect(goals(t, me, T0).length).toBeLessThanOrEqual(4);
+    expect(goals(t, me, T0).some((g) => g.icon === '👷')).toBe(true);
+    const posted = actions.post(t, me.id, 'mine', T0);
+    expect(goals(posted, posted.players[0], T0).some((g) => g.icon === '👷')).toBe(false);
+  });
+});
