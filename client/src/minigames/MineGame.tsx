@@ -1,7 +1,7 @@
 // Side-view dig-down mine. Dig with arrows/WASD or by tapping a tile next to the miner.
-// Every swing costs energy; deeper rows hold more ore and the odd gem.
+// Swings and steps are on cooldowns (upgradeable); hold a direction to keep going. Timed runs.
 import { useEffect, useRef, useState } from 'react';
-import { TIERS, fmtDelta, pickaxeEnergy, pickaxePower, toolBonus, type Delta, type RunResult } from '../../../shared/game.ts';
+import { TIERS, fmtDelta, mineRunSeconds, moveCooldownMs, pickaxePower, swingCooldownMs, toolBonus, type Delta, type RunResult } from '../../../shared/game.ts';
 
 const W = 14;
 const H = 90;
@@ -52,11 +52,16 @@ const COLORS: Record<Tile, [string, string]> = {
   [Tile.Hard]: ['#56535a', '#47444b'],
 };
 
-interface Props { tier: number; pick: number; level: number; onDone: (r: RunResult) => void }
+interface Props { tier: number; pick: number; swing: number; stride: number; level: number; onDone: (r: RunResult) => void }
 
-export function MineGame({ tier, pick, level, onDone }: Props) {
+type Dir = [number, number];
+const KEY_DIRS: Record<string, Dir> = { arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0], arrowdown: [0, 1], s: [0, 1], arrowup: [0, -1], w: [0, -1] };
+
+export function MineGame({ tier, pick, swing, stride, level, onDone }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const maxEnergy = pickaxeEnergy(pick, level);
+  const runSeconds = mineRunSeconds(level);
+  const swingMs = swingCooldownMs(swing);
+  const moveMs = moveCooldownMs(stride);
   const s = useRef({
     grid: generate(tier, Math.floor(Math.random() * 1000)),
     dmg: new Map<string, number>(),
@@ -65,14 +70,18 @@ export function MineGame({ tier, pick, level, onDone }: Props) {
     camY: 0,
     facing: 1,
     swing: 0,
+    nextSwing: 0, nextMove: 0, // cooldowns (performance.now ms)
+    held: null as Dir | null, // direction held down: repeats as cooldowns allow
+    endsAt: performance.now() + runSeconds * 1000,
+    over: false,
     particles: [] as { x: number; y: number; vx: number; vy: number; c: string; life: number }[],
   });
-  const [energy, setEnergy] = useState(maxEnergy);
+  const [left, setLeft] = useState(runSeconds);
   const [raw, setRaw] = useState<Record<string, number>>({});
   const [xp, setXp] = useState(0);
   const [depth, setDepth] = useState(0);
-  const energyRef = useRef(maxEnergy);
   const depthRef = useRef(0);
+  const leftRef = useRef(runSeconds);
 
   const mult = TIERS[tier].rewardMult * toolBonus(pick);
   const gain = (): Delta => Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Math.floor(v * mult)]));
@@ -80,25 +89,27 @@ export function MineGame({ tier, pick, level, onDone }: Props) {
 
   const solid = (x: number, y: number) => s.current.grid[y]?.[x] !== Tile.Air;
 
+  /** Step or swing toward (dx, dy) if that action's cooldown is ready. */
   const act = (dx: number, dy: number) => {
     const st = s.current;
-    if (energyRef.current <= 0) return;
+    const now = performance.now();
+    if (st.over) return;
     const tx = st.px + dx, ty = st.py + dy;
     if (dx) st.facing = dx;
     const t = st.grid[ty]?.[tx];
-    if (t === undefined) return;
+    if (t === undefined || t === Tile.Wall) return;
     if (t === Tile.Air) {
-      // move: up needs a ladder (placed automatically while climbing)
+      if (now < st.nextMove) return;
+      st.nextMove = now + moveMs;
+      // up places a ladder as you climb
       if (dy === -1) st.ladders.add(`${st.px},${st.py}`);
       st.px = tx; st.py = ty;
       if (dy === -1) st.ladders.add(`${tx},${ty}`);
       return;
     }
-    if (t === Tile.Wall) return;
-    // swing
+    if (now < st.nextSwing) return;
+    st.nextSwing = now + swingMs;
     st.swing = 6;
-    energyRef.current--;
-    setEnergy(energyRef.current);
     const key = `${tx},${ty}`;
     const d = (st.dmg.get(key) ?? 0) + pickaxePower(pick);
     if (d >= HP[t]) {
@@ -112,15 +123,21 @@ export function MineGame({ tier, pick, level, onDone }: Props) {
     } else st.dmg.set(key, d);
   };
 
-  // keyboard
+  // keyboard: hold a direction to keep moving / digging
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const k = e.key.toLowerCase();
-      const dir = ({ arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0], arrowdown: [0, 1], s: [0, 1], arrowup: [0, -1], w: [0, -1] } as Record<string, [number, number]>)[k];
-      if (dir) { e.preventDefault(); act(...dir); }
+    const down = (e: KeyboardEvent) => {
+      const dir = KEY_DIRS[e.key.toLowerCase()];
+      if (!dir) return;
+      e.preventDefault();
+      if (!e.repeat) { s.current.held = dir; act(...dir); }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const up = (e: KeyboardEvent) => {
+      const dir = KEY_DIRS[e.key.toLowerCase()];
+      if (dir && s.current.held?.[0] === dir[0] && s.current.held?.[1] === dir[1]) s.current.held = null;
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -131,6 +148,11 @@ export function MineGame({ tier, pick, level, onDone }: Props) {
     const loop = () => {
       const st = s.current;
       frame++;
+      const tnow = performance.now();
+      if (st.held) act(...st.held);
+      const secs = Math.max(0, Math.ceil((st.endsAt - tnow) / 1000));
+      if (secs !== leftRef.current) { leftRef.current = secs; setLeft(secs); }
+      if (secs === 0) st.over = true;
       // gravity every few frames
       if (frame % 5 === 0 && !solid(st.px, st.py + 1) && !st.ladders.has(`${st.px},${st.py}`)) st.py++;
       const dep = Math.max(0, st.py - SURFACE + 1);
@@ -197,6 +219,9 @@ export function MineGame({ tier, pick, level, onDone }: Props) {
       ctx.fillStyle = '#7a5230'; ctx.fillRect(-1, -12, 3, 14);
       ctx.fillStyle = '#c0c4c8'; ctx.fillRect(-6, -14, 14, 3);
       ctx.restore();
+      // swing cooldown bar over the miner
+      const cd = Math.max(0, st.nextSwing - tnow) / swingMs;
+      if (cd > 0) { ctx.fillStyle = '#0008'; ctx.fillRect(mx + 4, my - 6, 24, 4); ctx.fillStyle = '#ffd36a'; ctx.fillRect(mx + 4, my - 6, 24 * (1 - cd), 4); }
       // particles
       st.particles = st.particles.filter((p) => p.life-- > 0);
       for (const p of st.particles) { p.x += p.vx; p.y += p.vy; p.vy += 0.3; ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 3, 3); }
@@ -227,21 +252,26 @@ export function MineGame({ tier, pick, level, onDone }: Props) {
   };
 
   const out = gain();
+  const hold = (d: Dir | null) => { s.current.held = d; if (d) act(...d); };
+  const DBtn = ({ d, label }: { d: Dir; label: string }) => (
+    <button onPointerDown={(e) => { e.preventDefault(); hold(d); }} onPointerUp={() => hold(null)} onPointerLeave={() => hold(null)} onPointerCancel={() => hold(null)}>{label}</button>
+  );
   return (
     <div className="game mine">
       <div className="game-hud">
-        <span>⚡ {energy}/{maxEnergy}</span>
+        <span>⏱ {left}s</span>
         <span>⬇ {depth}m</span>
+        <span>💪 {swingMs}ms · 🥾 {moveMs}ms</span>
         <span>{fmtDelta(out, '+') || 'no loot yet'}</span>
       </div>
       <canvas ref={canvas} width={W * T} height={VIEW_ROWS * T} onClick={onClick} className="mine-canvas" />
       <div className="dpad">
-        <button onClick={() => act(0, -1)}>▲</button>
-        <div><button onClick={() => act(-1, 0)}>◀</button><button onClick={() => act(0, 1)}>▼</button><button onClick={() => act(1, 0)}>▶</button></div>
+        <DBtn d={[0, -1]} label="▲" />
+        <div><DBtn d={[-1, 0]} label="◀" /><DBtn d={[0, 1]} label="▼" /><DBtn d={[1, 0]} label="▶" /></div>
       </div>
-      {energy <= 0 && <p className="good">Out of energy! Haul your loot home.</p>}
+      {left <= 0 && <p className="good">Time's up! Haul your loot home.</p>}
       <button className="big" onClick={finish}>Leave mine {fmtDelta(out, '+')}</button>
-      <p className="hint">Arrows / WASD or tap next to the miner. Dig up to place ladders.</p>
+      <p className="hint">Hold arrows / WASD (or the pad) to keep digging. Dig up to place ladders.</p>
     </div>
   );
 }

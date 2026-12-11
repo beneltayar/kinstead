@@ -227,9 +227,24 @@ export function harvestResult(seed: SeedId, farmingLevel: number, hoe: number): 
 
 // ---------- Mining (dig-down) ----------
 
-export const MINE_LOOT = { stone: 1, ore: 1, gems: 1 }; // per tile, before multipliers
-export const pickaxeEnergy = (pick: number, miningLevel: number) => 40 + pick * 8 + miningLevel * 2;
 export const pickaxePower = (pick: number) => 1 + Math.floor(pick / 2);
+/** Seconds per mining run: a little longer as you level. */
+export const mineRunSeconds = (miningLevel: number) => 60 + Math.min(60, (miningLevel - 1) * 2);
+
+// ---------- Perks: per-player upgrades beyond the main tool ----------
+
+export const PERKS = ['swing', 'stride'] as const;
+export type PerkId = (typeof PERKS)[number];
+export const PERK_DEFS: Record<PerkId, { name: string; icon: string; skill: Skill; blurb: string }> = {
+  swing: { name: 'Swing speed', icon: '💪', skill: 'mining', blurb: 'Shorter cooldown between pickaxe swings' },
+  stride: { name: 'Boots', icon: '🥾', skill: 'mining', blurb: 'Shorter cooldown between steps' },
+};
+export const swingCooldownMs = (lvl: number) => Math.max(90, Math.round(420 * 0.85 ** lvl));
+export const moveCooldownMs = (lvl: number) => Math.max(70, Math.round(240 * 0.85 ** lvl));
+export function perkCost(lvl: number): Delta {
+  const m = 1.6 ** lvl;
+  return lvl < 2 ? { stone: Math.round(40 * m), ore: Math.round(20 * m) } : { bars: Math.round(6 * m), stone: Math.round(40 * m) };
+}
 
 // ---------- Town ----------
 
@@ -237,7 +252,7 @@ export interface Player {
   id: string;
   name: string;
   xp: Record<Skill, number>;
-  tools: Record<Skill, number>;
+  tools: Record<Skill | PerkId, number>; // main tool level per skill + perk levels
 }
 export interface FeedEntry { t: number; text: string }
 
@@ -253,9 +268,13 @@ export interface Town {
 }
 
 const zeroSkills = () => Object.fromEntries(SKILLS.map((s) => [s, 0])) as Record<Skill, number>;
+const zeroTools = () => Object.fromEntries([...SKILLS, ...PERKS].map((s) => [s, 0])) as Record<Skill | PerkId, number>;
 export function normalizePlayer(id: string, name: string, xp: object, tools: object): Player {
-  return { id, name, xp: { ...zeroSkills(), ...xp }, tools: { ...zeroSkills(), ...tools } };
+  return { id, name, xp: { ...zeroSkills(), ...xp }, tools: { ...zeroTools(), ...tools } };
 }
+
+export const upgradeToolCost = (key: Skill | PerkId, lvl: number) =>
+  (PERKS as readonly string[]).includes(key) ? perkCost(lvl) : toolCost(lvl);
 
 // ---------- Pure actions (used for instant local updates) ----------
 
@@ -301,11 +320,11 @@ export const actions = {
     return t;
   },
 
-  upgradeTool(town: Town, meId: string, skill: Skill): Town {
+  upgradeTool(town: Town, meId: string, key: Skill | PerkId): Town {
     const t = clone(town);
     const me = t.players.find((p) => p.id === meId)!;
-    pay(t, toolCost(me.tools[skill]));
-    me.tools[skill]++;
+    pay(t, upgradeToolCost(key, me.tools[key]));
+    me.tools[key]++;
     return t;
   },
 

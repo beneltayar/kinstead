@@ -3,7 +3,7 @@ import { useState } from 'react';
 import {
   BUILDING_DEFS, RECIPES, SKILL_ICON, TIERS, TOOL_NAMES, actions, buildDurationMs, canAfford, effLevel, fmtDelta,
   isBuilding, isUnlocked, levelFromXp, maxCrafts, maxLevel, mentorMultiplier, pendingProduction, toolBonus, toolCost,
-  upgradeCost, xpForLevel, craftResult, type BuildingId, type RunResult, type Skill,
+  upgradeCost, xpForLevel, craftResult, PERKS, PERK_DEFS, upgradeToolCost, swingCooldownMs, moveCooldownMs, type BuildingId, type RunResult, type Skill,
 } from '../../shared/game.ts';
 import * as api from './api.ts';
 import type { Ctx } from './App.tsx';
@@ -53,7 +53,7 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
     return (
       <div className="game-screen">
         <div className="row"><h2>{SKILL_ICON[skill]} {skill} — {TIERS[tier].name}</h2></div>
-        {skill === 'mining' && <MineGame tier={tier} pick={tool} level={levelFromXp(me.xp.mining)} onDone={(r) => finishRun('mining', r)} />}
+        {skill === 'mining' && <MineGame tier={tier} pick={tool} swing={me.tools.swing} stride={me.tools.stride} level={levelFromXp(me.xp.mining)} onDone={(r) => finishRun('mining', r)} />}
         {skill === 'smelting' && <Smelting tier={tier} max={max} onDone={craft} />}
         {skill === 'grinding' && <Grinding tier={tier} max={max} onDone={craft} />}
         {skill === 'blacksmithing' && <Smithing tier={tier} max={max} onDone={craft} />}
@@ -170,6 +170,27 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
                 {TOOL_NAMES[skill]} lv {tool} (×{toolBonus(tool).toFixed(1)}) → upgrade {fmtDelta(tCost)}
               </button>
             </div>
+            {PERKS.filter((k) => PERK_DEFS[k].skill === skill).length > 0 && (
+              <div className="card">
+                <h3>Upgrades</h3>
+                {PERKS.filter((k) => PERK_DEFS[k].skill === skill).map((k) => {
+                  const d = PERK_DEFS[k];
+                  const lv = me.tools[k];
+                  const c = upgradeToolCost(k, lv);
+                  const ms = k === 'swing' ? swingCooldownMs : moveCooldownMs;
+                  return (
+                    <button key={k} className="secondary" disabled={!canAfford(town.resources, c)} title={d.blurb}
+                      onClick={() => act(
+                        (t) => actions.upgradeTool(t, me.id, k),
+                        (before) => api.upgradeTool(before, before.players.find((p) => p.id === me.id)!, k, c),
+                        `${d.name} upgraded!`,
+                      )}>
+                      {d.icon} {d.name} lv {lv} ({ms(lv)}ms → {ms(lv + 1)}ms) · {fmtDelta(c)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {skill === 'farming' && <FarmView ctx={ctx} />}
           </>
         );
