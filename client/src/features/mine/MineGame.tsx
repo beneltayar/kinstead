@@ -26,6 +26,7 @@ const COLORS: Record<Tile, [string, string]> = {
 const LAYERS = ['#7d7a78', '#6d6f7d', '#5f5a75', '#4f4566', '#3f3550'];
 
 type Dir = [number, number];
+const DIR_NAMES: Record<string, string> = { '▲': 'Climb up', '▼': 'Dig down', '◀': 'Go left', '▶': 'Go right' };
 const KEY_DIRS: Record<string, Dir> = { arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0], arrowdown: [0, 1], s: [0, 1], arrowup: [0, -1], w: [0, -1] };
 
 /** record: your deepest dive so far (m), shown as a target. */
@@ -206,7 +207,7 @@ export function MineGame({ onDone, record, ...params }: Props) {
   // a plain function, not a nested component: a component defined here would be a new type on
   // every render, remounting the buttons mid-press (dropped taps and holds on phones)
   const dbtn = (d: Dir, label: string) => (
-    <button key={label} onPointerDown={(e) => { e.preventDefault(); hold(d); }} onPointerUp={() => hold(null)} onPointerLeave={() => hold(null)} onPointerCancel={() => hold(null)}>{label}</button>
+    <button key={label} aria-label={DIR_NAMES[label]} onPointerDown={(e) => { e.preventDefault(); hold(d); }} onPointerUp={() => hold(null)} onPointerLeave={() => hold(null)} onPointerCancel={() => hold(null)}>{label}</button>
   );
   const r = run.current;
   const carried = runValue(r, hud.carried), banked = runValue(r, hud.banked);
