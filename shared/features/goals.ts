@@ -2,9 +2,14 @@
 import { RES_ICON, type Resource } from '../core/resources.ts';
 import { SKILLS, SKILL_ICON, TIERS, levelFromXp, xpForLevel } from '../core/skills.ts';
 import type { Player, Town } from '../core/town.ts';
-import { BUILDING_DEFS, SKILL_BUILDING, TOWNHALL_MAX, effLevel, isBuilding, upgradeCost } from './town/buildings.ts';
+import { BUILDING_DEFS, SKILL_BUILDING, type BuildingId, TOWNHALL_MAX, effLevel, isBuilding, upgradeCost } from './town/buildings.ts';
 import { forageLeft } from './items/actions.ts';
 import { PROJECTS, PROJECT_IDS, isDone, projectProgress } from './projects/projects.ts';
+
+/** Where each resource comes from (for 'most needed' hints). */
+const PRODUCER: Partial<Record<Resource, BuildingId>> = {
+  stone: 'mine', ore: 'mine', gems: 'mine', wheat: 'farm', coins: 'market', bars: 'smelter', flour: 'mill', gear: 'forge', meals: 'kitchen',
+};
 
 export interface Goal { icon: string; text: string; pct?: number; kind: 'now' | 'today' | 'week'; open?: string }
 
@@ -26,7 +31,13 @@ export function goals(t: Town, me: Player, now: number): Goal[] {
     const pct = parts.reduce((a, [r, n]) => a + Math.min(1, t.resources[r] / n), 0) / parts.length;
     const short = parts.filter(([r, n]) => t.resources[r] < n).map(([r, n]) => `${n - Math.floor(t.resources[r])}${RES_ICON[r]}`).join(' ');
     const unlocks = Object.values(BUILDING_DEFS).filter((d) => d.requires === th.level + 1).map((d) => d.name).join(', ');
-    out.push({ icon: '🏛️', text: `Town Hall ${th.level + 1}${unlocks ? ` (unlocks ${unlocks})` : ''}${short ? ` — need ${short}` : ' — ready to build!'}`, kind: 'today', pct, open: 'townhall' });
+    // point at the building that makes what the town is shortest of (if it's built)
+    const [worst] = parts.filter(([r, n]) => t.resources[r] < n).sort((a, b) => t.resources[a[0]] / a[1] - t.resources[b[0]] / b[1])[0] ?? [];
+    const maker = worst && PRODUCER[worst] && effLevel(t.buildings[PRODUCER[worst]], now) > 0 ? PRODUCER[worst] : undefined;
+    out.push({
+      icon: '🏛️', kind: 'today', pct, open: maker ?? 'townhall',
+      text: `Town Hall ${th.level + 1}${unlocks ? ` (unlocks ${unlocks})` : ''}${short ? ` — need ${short}` : ' — ready to build!'}${maker ? ` · most needed: ${RES_ICON[worst!]} at the ${BUILDING_DEFS[maker].name}` : ''}`,
+    });
   }
   // today: your closest skill tier
   const next = SKILLS.filter((s) => effLevel(t.buildings[SKILL_BUILDING[s]], now) > 0).flatMap((s) => {
