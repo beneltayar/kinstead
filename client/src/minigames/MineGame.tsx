@@ -18,7 +18,8 @@ function rand(x: number, y: number, s = 0) {
   return n - Math.floor(n);
 }
 
-function generate(tier: number, seed: number): Tile[][] {
+function generate(tier: number, seed: number, maxDepth: number): Tile[][] {
+  const floor = Math.min(H - 1, SURFACE + maxDepth); // bedrock: upgrade the Mine to dig deeper
   const g: Tile[][] = [];
   for (let y = 0; y < H; y++) {
     const row: Tile[] = [];
@@ -27,7 +28,7 @@ function generate(tier: number, seed: number): Tile[][] {
       const r = rand(x, y, seed);
       let t: Tile;
       if (y < SURFACE) t = Tile.Air;
-      else if (x === 0 || x === W - 1 || y === H - 1) t = Tile.Wall;
+      else if (x === 0 || x === W - 1 || y >= floor) t = Tile.Wall;
       else if (y - SURFACE < 3 && tier === 0) t = Tile.Dirt;
       else if (d > 10 && rand(x >> 1, y >> 1, seed + 9) < 0.07) t = Tile.Air; // caves
       else if (d > 18 && r < 0.006 + d * 0.0004) t = Tile.Gem;
@@ -52,18 +53,18 @@ const COLORS: Record<Tile, [string, string]> = {
   [Tile.Hard]: ['#56535a', '#47444b'],
 };
 
-interface Props { tier: number; pick: number; swing: number; stride: number; level: number; onDone: (r: RunResult) => void }
+interface Props { tier: number; pick: number; swing: number; stride: number; depth: number; level: number; onDone: (r: RunResult) => void }
 
 type Dir = [number, number];
 const KEY_DIRS: Record<string, Dir> = { arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0], arrowdown: [0, 1], s: [0, 1], arrowup: [0, -1], w: [0, -1] };
 
-export function MineGame({ tier, pick, swing, stride, level, onDone }: Props) {
+export function MineGame({ tier, pick, swing, stride, depth: maxDepth, level, onDone }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const runSeconds = mineRunSeconds(level);
   const swingMs = swingCooldownMs(swing);
   const moveMs = moveCooldownMs(stride);
   const s = useRef({
-    grid: generate(tier, Math.floor(Math.random() * 1000)),
+    grid: generate(tier, Math.floor(Math.random() * 1000), maxDepth),
     dmg: new Map<string, number>(),
     ladders: new Set<string>(),
     px: Math.floor(W / 2), py: SURFACE - 1,

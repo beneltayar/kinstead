@@ -54,11 +54,26 @@ export const TIERS: Tier[] = [
 ];
 
 export const toolBonus = (toolLevel: number) => 1 + 0.2 * toolLevel;
-export function toolCost(toolLevel: number): Delta {
-  if (toolLevel === 0) return { stone: 10, ore: 3 };
-  if (toolLevel === 1) return { stone: 30, ore: 12 };
+/**
+ * Personal tools are paid with *other* games' goods, so every skill feeds the others:
+ * miners buy pickaxes with farm produce, farmers buy hoes with mine output, and so on.
+ * Each tool walks up its own currency ladder as it levels.
+ */
+export const TOOL_CURRENCIES: Record<Skill, [Resource, Resource, Resource]> = {
+  mining: ['wheat', 'flour', 'meals'],
+  farming: ['stone', 'ore', 'bars'],
+  smelting: ['wheat', 'flour', 'meals'],
+  grinding: ['stone', 'bars', 'gear'],
+  blacksmithing: ['wheat', 'flour', 'meals'],
+  cooking: ['ore', 'bars', 'gear'],
+};
+export function toolCost(skill: Skill, toolLevel: number): Delta {
+  const [a, b, c] = TOOL_CURRENCIES[skill];
+  if (toolLevel === 0) return { [a]: 10 };
+  if (toolLevel === 1) return { [a]: 30 };
   const m = 1.8 ** (toolLevel - 2);
-  return toolLevel < 4 ? { bars: Math.round(8 * m), stone: Math.round(30 * m) } : { bars: Math.round(8 * m), gear: Math.round(3 * m) };
+  if (toolLevel < 4) return { [a]: Math.round(60 * m), [b]: Math.round(10 * m) };
+  return { [b]: Math.round(25 * m), [c]: Math.round(6 * m) };
 }
 
 /** Mentee xp multiplier from level gap. Same level (or lower mentor) = no bonus. */
@@ -68,6 +83,15 @@ export function mentorMultiplier(mentorLevel: number, menteeLevel: number): numb
   if (gap < 5) return 2;
   if (gap < 10) return 3;
   return 4;
+}
+
+/** Automatic mentoring: the town's best player in a skill mentors everyone below them. */
+export function bestMentor(town: { players: { id: string; name: string; xp: Record<Skill, number> }[] }, meId: string, skill: Skill) {
+  const me = town.players.find((p) => p.id === meId)!;
+  let best: (typeof town.players)[number] | undefined;
+  for (const p of town.players) if (p.id !== meId && (!best || p.xp[skill] > best.xp[skill])) best = p;
+  const mult = best ? mentorMultiplier(levelFromXp(best.xp[skill]), levelFromXp(me.xp[skill])) : 1;
+  return mult > 1 ? { mentor: best!, mult } : { mentor: undefined, mult: 1 };
 }
 
 // ---------- Buildings ----------
@@ -309,33 +333,45 @@ export function harvestResult(seed: SeedId, grade: number, farmingLevel: number,
 
 /** Damage per swing: weak at first (dirt takes 2 hits), each pickaxe level adds half a hit. */
 export const pickaxePower = (pick: number) => 0.5 + 0.5 * pick;
+/** How deep the shared mine goes (rows below the surface) — upgrade the Mine building to dig deeper. */
+export const mineDepth = (mineLevel: number) => 12 + 14 * mineLevel;
 /** Seconds per mining run: a little longer as you level. */
 export const mineRunSeconds = (miningLevel: number) => 60 + Math.min(60, (miningLevel - 1) * 2);
 
-// ---------- Perks: per-player upgrades beyond the main tool ----------
+// ---------- Perks: grow with skill XP (no cost) ----------
 
 export const PERKS = ['swing', 'stride', 'can'] as const;
 export type PerkId = (typeof PERKS)[number];
 export const PERK_DEFS: Record<PerkId, { name: string; icon: string; skill: Skill; blurb: string }> = {
-  swing: { name: 'Swing speed', icon: '💪', skill: 'mining', blurb: 'Shorter cooldown between pickaxe swings' },
-  stride: { name: 'Boots', icon: '🥾', skill: 'mining', blurb: 'Shorter cooldown between steps' },
-  can: { name: 'Watering can', icon: '🚿', skill: 'farming', blurb: 'Watered soil stays wet longer' },
+  swing: { name: 'Swing speed', icon: '💪', skill: 'mining', blurb: 'Faster pickaxe swings' },
+  stride: { name: 'Footwork', icon: '🥾', skill: 'mining', blurb: 'Faster steps in the mine' },
+  can: { name: 'Watering', icon: '🚿', skill: 'farming', blurb: 'Watered soil stays wet longer' },
 };
 /** Human-readable effect of a perk at a level, for the upgrade button. */
 export function perkEffect(k: PerkId, lvl: number): string {
-  if (k === 'swing') return `${swingCooldownMs(lvl)}ms`;
-  if (k === 'stride') return `${moveCooldownMs(lvl)}ms`;
+  if (k === 'swing') return `${swingCooldownMs(lvl)}ms swings`;
+  if (k === 'stride') return `${moveCooldownMs(lvl)}ms steps`;
   const sec = wateringMs(lvl) / 1000;
   return sec < 60 ? `${sec}s wet` : sec % 60 ? `${Math.floor(sec / 60)}m ${Math.round(sec % 60)}s wet` : `${sec / 60}m wet`;
 }
 export const swingCooldownMs = (lvl: number) => Math.max(90, Math.round(700 * 0.8 ** lvl));
 export const moveCooldownMs = (lvl: number) => Math.max(70, Math.round(400 * 0.8 ** lvl));
-/** Cheap first levels so new players feel the speed-up quickly; steeper after. */
-export function perkCost(lvl: number): Delta {
-  if (lvl === 0) return { stone: 8 };
-  if (lvl === 1) return { stone: 20, ore: 5 };
-  const m = 1.7 ** (lvl - 2);
-  return lvl < 4 ? { stone: Math.round(50 * m), ore: Math.round(20 * m) } : { bars: Math.round(8 * m), stone: Math.round(60 * m) };
+
+/** Perks grow with skill level (no cost): one perk level every `every` skill levels, starting at `first`. */
+const PERK_PACE: Record<PerkId, { first: number; every: number }> = {
+  swing: { first: 2, every: 2 },
+  stride: { first: 3, every: 2 },
+  can: { first: 2, every: 2 },
+};
+export function perkLevel(k: PerkId, p: Player): number {
+  const lvl = levelFromXp(p.xp[PERK_DEFS[k].skill]);
+  const { first, every } = PERK_PACE[k];
+  return lvl < first ? 0 : 1 + Math.floor((lvl - first) / every);
+}
+/** Skill level at which the next perk level arrives. */
+export function perkNextAt(k: PerkId, p: Player): number {
+  const { first, every } = PERK_PACE[k];
+  return first + perkLevel(k, p) * every;
 }
 
 // ---------- Town ----------
@@ -344,7 +380,7 @@ export interface Player {
   id: string;
   name: string;
   xp: Record<Skill, number>;
-  tools: Record<Skill | PerkId, number>; // main tool level per skill + perk levels
+  tools: Record<Skill, number>; // personal tool level per skill
 }
 export interface FeedEntry { t: number; text: string }
 
@@ -360,13 +396,10 @@ export interface Town {
 }
 
 const zeroSkills = () => Object.fromEntries(SKILLS.map((s) => [s, 0])) as Record<Skill, number>;
-const zeroTools = () => Object.fromEntries([...SKILLS, ...PERKS].map((s) => [s, 0])) as Record<Skill | PerkId, number>;
 export function normalizePlayer(id: string, name: string, xp: object, tools: object): Player {
-  return { id, name, xp: { ...zeroSkills(), ...xp }, tools: { ...zeroTools(), ...tools } };
+  return { id, name, xp: { ...zeroSkills(), ...xp }, tools: { ...zeroSkills(), ...tools } };
 }
 
-export const upgradeToolCost = (key: Skill | PerkId, lvl: number) =>
-  (PERKS as readonly string[]).includes(key) ? perkCost(lvl) : toolCost(lvl);
 
 // ---------- Pure actions (used for instant local updates) ----------
 
@@ -412,10 +445,10 @@ export const actions = {
     return t;
   },
 
-  upgradeTool(town: Town, meId: string, key: Skill | PerkId): Town {
+  upgradeTool(town: Town, meId: string, key: Skill): Town {
     const t = clone(town);
     const me = t.players.find((p) => p.id === meId)!;
-    pay(t, upgradeToolCost(key, me.tools[key]));
+    pay(t, toolCost(key, me.tools[key]));
     me.tools[key]++;
     return t;
   },
@@ -454,7 +487,7 @@ export const actions = {
     const v = tileView(tile.state, now, idx, t.code);
     if (v.s === 'wild' || v.s === 'tilling') throw new Error('Nothing to water here');
     if (v.spr || (v.w ?? 0) > now) throw new Error('Already watered');
-    tile.state = { ...settle(tile.state, now, t.code), w: now + wateringMs(me.tools.can) };
+    tile.state = { ...settle(tile.state, now, t.code), w: now + wateringMs(perkLevel('can', me)) };
     tile.rev++;
     return { town: t, tile };
   },
@@ -487,6 +520,8 @@ export const actions = {
     if (v.s !== 'growing' || !v.ripe) throw new Error('Not ripe yet');
     const r = harvestResult(v.seed, soilGrade(v), levelFromXp(me.xp.farming), me.tools.farming);
     addDelta(t.resources, r.gain);
+    const mm = bestMentor(t, me.id, 'farming').mult;
+    r.xp = Math.floor(r.xp * mm);
     t.players.find((p) => p.id === me.id)!.xp.farming += r.xp;
     tile.state = { s: 'tilled', g: soilGrade(v), w: tile.state.w, spr: tile.state.spr };
     tile.rev++;

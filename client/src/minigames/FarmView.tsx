@@ -5,7 +5,7 @@ import { useState } from 'react';
 import {
   FARM_COLS, canAfford, harvestResult, FERTILIZER_COST, FERTILIZER_LEVEL, SEEDS, SOIL_NAMES, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN, actions,
   effLevel, farmSize, fmtDelta, isRaining, levelFromXp, nextWeatherChange, soilGrade, terrainAt, tileView, tillMs,
-  wateringMs, workSlots, type SeedId, type Town,
+  wateringMs, workSlots, perkLevel, type SeedId, type Town,
 } from '../../../shared/game.ts';
 import * as api from '../api.ts';
 import type { Ctx } from '../App.tsx';
@@ -91,7 +91,7 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
         <span className={`weather ${raining ? 'rain' : ''}`}>
           {raining ? `🌧️ Raining · stops in ${fmtDur(weatherIn)}` : `☀️ Dry · rain in ${fmtDur(weatherIn)}`}
         </span>
-        <small>working {working}/{workSlots(lvl)} tiles · watering lasts {fmtDur(wateringMs(me.tools.can))}</small>
+        <small>working {working}/{workSlots(lvl)} tiles · watering lasts {fmtDur(wateringMs(perkLevel('can', me)))}</small>
         <button disabled={!dry.length} onClick={waterAll}>💧 Water all ({dry.length})</button>
       </div>
       <div className="seed-bar">

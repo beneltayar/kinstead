@@ -4,8 +4,8 @@
 import { createClient, type Session as AuthSession } from '@supabase/supabase-js';
 import {
   BUILDINGS, FARM_TILES, emptyResources, fmtDelta, levelFromXp, negate, normalizePlayer, pendingProduction,
-  sumDelta, upgradeCost, buildDurationMs, BUILDING_DEFS, TOOL_NAMES, SKILL_ICON, PERK_DEFS,
-  type BuildingId, type PerkId, type Delta, type FarmTile, type Player, type RunResult, type Skill, type Town,
+  sumDelta, upgradeCost, buildDurationMs, BUILDING_DEFS, TOOL_NAMES, SKILL_ICON,
+  type BuildingId, type Delta, type FarmTile, type Player, type RunResult, type Skill, type Town,
 } from '../../shared/game.ts';
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -193,11 +193,11 @@ export async function applyRun(before: Town, me: Player, skill: Skill, r: RunRes
   if (nl > lvl) await log(before.code, `${me.name} reached ${SKILL_ICON[skill]} ${skill} level ${nl} 🎉`);
 }
 
-export async function upgradeTool(before: Town, me: Player, key: Skill | PerkId, cost: Delta) {
+export async function upgradeTool(before: Town, me: Player, key: Skill, cost: Delta) {
   await addRes(before.code, negate(cost));
   const next = { ...me, tools: { ...me.tools, [key]: me.tools[key] + 1 } };
   await setXp(before.code, next);
-  const name = key in PERK_DEFS ? PERK_DEFS[key as PerkId].name : TOOL_NAMES[key as Skill];
+  const name = TOOL_NAMES[key];
   await log(before.code, `${me.name} upgraded their ${name} to lv ${next.tools[key]}`);
 }
 

@@ -2,8 +2,8 @@
 import { useState } from 'react';
 import {
   BUILDING_DEFS, RECIPES, SKILL_ICON, TIERS, TOOL_NAMES, actions, buildDurationMs, canAfford, effLevel, fmtDelta,
-  isBuilding, isUnlocked, levelFromXp, maxCrafts, maxLevel, mentorMultiplier, pendingProduction, toolBonus, toolCost,
-  upgradeCost, xpForLevel, craftResult, PERKS, PERK_DEFS, upgradeToolCost, perkEffect, type BuildingId, type RunResult, type Skill,
+  isBuilding, isUnlocked, levelFromXp, maxCrafts, maxLevel, bestMentor, pendingProduction, toolBonus, toolCost,
+  upgradeCost, xpForLevel, craftResult, PERKS, PERK_DEFS, perkEffect, perkLevel, perkNextAt, mineDepth, TOOL_CURRENCIES, RES_ICON, type BuildingId, type RunResult, type Skill,
 } from '../../shared/game.ts';
 import * as api from './api.ts';
 import type { Ctx } from './App.tsx';
@@ -25,14 +25,12 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
   const building = isBuilding(b, now);
   const unlocked = isUnlocked(town, id, now);
   const skill = def.skill;
-  const [mentorId, setMentorId] = useState('');
   const [playing, setPlaying] = useState<number | null>(null); // tier
 
   const startPlay = (tier: number) => { setPlaying(tier); setFullscreen(true); };
   const endPlay = () => { setPlaying(null); setFullscreen(false); };
 
-  const mentor = town.players.find((p) => p.id === mentorId && p.id !== me.id);
-  const mentorMult = (s: Skill) => (mentor ? mentorMultiplier(levelFromXp(mentor.xp[s]), levelFromXp(me.xp[s])) : 1);
+  const mentorMult = (s: Skill) => bestMentor(town, me.id, s).mult;
 
   const finishRun = (s: Skill, r: RunResult) => {
     endPlay();
@@ -53,7 +51,7 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
     return (
       <div className="game-screen">
         <div className="row"><h2>{SKILL_ICON[skill]} {skill} — {TIERS[tier].name}</h2></div>
-        {skill === 'mining' && <MineGame tier={tier} pick={tool} swing={me.tools.swing} stride={me.tools.stride} level={levelFromXp(me.xp.mining)} onDone={(r) => finishRun('mining', r)} />}
+        {skill === 'mining' && <MineGame tier={tier} pick={tool} swing={perkLevel('swing', me)} stride={perkLevel('stride', me)} depth={mineDepth(lvl)} level={levelFromXp(me.xp.mining)} onDone={(r) => finishRun('mining', r)} />}
         {skill === 'smelting' && <Smelting tier={tier} max={max} onDone={craft} />}
         {skill === 'grinding' && <Grinding tier={tier} max={max} onDone={craft} />}
         {skill === 'blacksmithing' && <Smithing tier={tier} max={max} onDone={craft} />}
@@ -100,7 +98,8 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
           <p className="muted">{id === 'townhall' ? 'Max level reached.' : `Upgrade the Town Hall to go past level ${b.level}.`}</p>
         ) : (
           <>
-            <h3>{b.level === 0 ? 'Build' : `Upgrade to level ${b.level + 1}`}</h3>
+            <h3>🏘️ {b.level === 0 ? 'Build' : `Upgrade to level ${b.level + 1}`} <small>shared by the whole town</small></h3>
+            {id === 'mine' && <p>Mine depth: {mineDepth(b.level)}m → {mineDepth(b.level + 1)}m</p>}
             <p>Cost: {fmtDelta(cost)} · Time: {fmtDur(buildDurationMs(id, b.level))}</p>
             <button disabled={!canAfford(town.resources, cost)} onClick={upgrade}>
               {b.level === 0 ? 'Start building' : 'Start upgrade'}
@@ -120,7 +119,7 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
 
       {id === 'mine' && lvl > 0 && (
         <div className="card">
-          <h3>⛏️ Miners at work</h3>
+          <h3>⛏️ Miners at work <small>· shaft {mineDepth(lvl)}m deep</small></h3>
           <p>Stored: {fmtDelta(pending) || 'nothing yet'}</p>
           <button disabled={!Object.keys(pending).length} onClick={collect}>Collect</button>
         </div>
@@ -131,24 +130,21 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
         const sl = levelFromXp(xp);
         const pct = ((xp - xpForLevel(sl)) / (xpForLevel(sl + 1) - xpForLevel(sl))) * 100;
         const tool = me.tools[skill];
-        const tCost = toolCost(tool);
+        const tCost = toolCost(skill, tool);
         const mm = mentorMult(skill);
         return (
           <>
             <div className="card">
               <div className="row">
                 <h3>{SKILL_ICON[skill]} Your {skill} — level {sl}</h3>
-                {others.length > 0 && (
-                  <label>Mentor:{' '}
-                    <select value={mentorId} onChange={(e) => setMentorId(e.target.value)}>
-                      <option value="">none</option>
-                      {others.map((p) => <option key={p.id} value={p.id}>{p.name} (lv {levelFromXp(p.xp[skill])})</option>)}
-                    </select>
-                  </label>
-                )}
               </div>
               <div className="xpbar"><div style={{ width: `${pct}%` }} /></div>
-              {mm > 1 && <p className="good">Mentor bonus: +{(mm - 1) * 100}% xp</p>}
+              {(() => {
+                const m = bestMentor(town, me.id, skill);
+                return m.mentor
+                  ? <p className="good">🎓 Mentored by {m.mentor.name} (lv {levelFromXp(m.mentor.xp[skill])}): +{(m.mult - 1) * 100}% xp</p>
+                  : others.some((p) => levelFromXp(p.xp[skill]) < sl) ? <p className="muted">🎓 You're the town's best — you're mentoring the others.</p> : null;
+              })()}
               {skill !== 'farming' && (
                 <div className="tiers">
                   {TIERS.map((t, i) => (
@@ -161,31 +157,26 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
               {RECIPES[skill] && (
                 <p className="muted">Recipe: {fmtDelta(RECIPES[skill]!.input)} → {fmtDelta(RECIPES[skill]!.output)} · you can make {maxCrafts(town.resources, RECIPES[skill]!)}</p>
               )}
+            </div>
+            <div className="card">
+              <h3>🎒 Your {TOOL_NAMES[skill]} <small>personal · paid with {TOOL_CURRENCIES[skill].map((r) => RES_ICON[r]).join(' ')} from other trades</small></h3>
               <button className="secondary" disabled={!canAfford(town.resources, tCost)}
                 onClick={() => act(
                   (t) => actions.upgradeTool(t, me.id, skill),
                   (before) => api.upgradeTool(before, before.players.find((p) => p.id === me.id)!, skill, tCost),
                   `${TOOL_NAMES[skill]} upgraded!`,
                 )}>
-                {TOOL_NAMES[skill]} lv {tool} (×{toolBonus(tool).toFixed(1)}) → upgrade {fmtDelta(tCost)}
+                lv {tool} (×{toolBonus(tool).toFixed(1)} yield{skill === 'mining' ? ', more power' : skill === 'farming' ? ', faster clearing' : ''}) → upgrade · {fmtDelta(tCost)}
               </button>
             </div>
-            {PERKS.filter((k) => PERK_DEFS[k].skill === skill).length > 0 && (
+            {PERKS.some((k) => PERK_DEFS[k].skill === skill) && (
               <div className="card">
-                <h3>Upgrades</h3>
+                <h3>⭐ Skill perks <small>improve automatically as your {skill} levels up</small></h3>
                 {PERKS.filter((k) => PERK_DEFS[k].skill === skill).map((k) => {
                   const d = PERK_DEFS[k];
-                  const lv = me.tools[k];
-                  const c = upgradeToolCost(k, lv);
+                  const lv = perkLevel(k, me);
                   return (
-                    <button key={k} className="secondary" disabled={!canAfford(town.resources, c)} title={d.blurb}
-                      onClick={() => act(
-                        (t) => actions.upgradeTool(t, me.id, k),
-                        (before) => api.upgradeTool(before, before.players.find((p) => p.id === me.id)!, k, c),
-                        `${d.name} upgraded!`,
-                      )}>
-                      {d.icon} {d.name} lv {lv} ({perkEffect(k, lv)} → {perkEffect(k, lv + 1)}) · {fmtDelta(c)}
-                    </button>
+                    <p key={k}>{d.icon} <b>{d.name}</b>: {perkEffect(k, lv)} <small>· next: {perkEffect(k, lv + 1)} at {skill} lv {perkNextAt(k, me)}</small></p>
                   );
                 })}
               </div>
