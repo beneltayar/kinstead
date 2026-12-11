@@ -166,6 +166,17 @@ describe('sync revs', () => {
     t = withBumpedRevs(t, actions.contribute(t, 'a', 'well', 'stone', 10, T0));
     expect(t.projects!.well!.rev).toBe(2);
   });
+  it('storage, forage and buildings chain revs too', () => {
+    let t = makeTown();
+    t.players[0].state = { inv: { bag: { wood: 5 }, equip: {}, wages: 0, boosts: [] } };
+    t = withBumpedRevs(t, actions.deposit(t, 'a', 'wood', 1));
+    t = withBumpedRevs(t, actions.deposit(t, 'a', 'wood', 1));
+    expect(t.storage!.rev).toBe(2);
+    const b0 = t.buildings.mine.rev ?? 0;
+    t.resources = { ...t.resources, stone: 1e6, ore: 1e6, wheat: 1e6, coins: 1e6 };
+    t = withBumpedRevs(t, actions.startUpgrade(t, 'mine', T0));
+    expect(t.buildings.mine.rev).toBe(b0 + 1);
+  });
 });
 
 describe('records', () => {
