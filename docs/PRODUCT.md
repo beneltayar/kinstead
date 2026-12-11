@@ -29,6 +29,7 @@ TH2 day 1 · TH3 day 3–4 · TH4 ~day 9 · TH5 ~day 20 · skill 10 in ~1 week �
 - Personal-best runs · perfect crops · crafting games with perfect hits + streaks
 - Mine: visible depth layers, deep finds (nuggets/shards), gas pockets
 - Gear crafting upgrades what you wear · phone layout pass
+- Decoration projects at Town Hall 5 (late coin sink, shown on the map)
 
 ### Decided against (for now)
 - Bounty board: overlaps town projects; more code for little new fun.
@@ -37,8 +38,7 @@ TH2 day 1 · TH3 day 3–4 · TH4 ~day 9 · TH5 ~day 20 · skill 10 in ~1 week �
 - Merging the crafting games into one shell: each game will evolve on its own.
 
 ### Next
-- Endgame after Town Hall 5: coins pile up once projects are done (sim ~30k by day 22).
-  Ideas: town decorations bought with coins, a second project tier, prestige.
+- Endgame beyond decorations: a second project tier or prestige, once players get there.
 - Crafting games: tune perfect-hit sizes once real players report back.
 - Farm: seasonal crops.
 - Raids (live co-op) — needs design.
