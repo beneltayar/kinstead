@@ -1,7 +1,7 @@
 // 2.5D isometric town map drawn in SVG. Click a building to enter it.
 import {
   BUILDINGS, BUILDING_DEFS, effLevel, isBuilding, isUnlocked, pendingProduction, fmtDelta, farmSize, tileView, terrainAt, TERRAIN,
-  actions, forageLeft, goals, item, PROJECTS, PROJECT_IDS, isDone,
+  actions, forageLeft, goals, item, PROJECTS, PROJECT_IDS, isDone, type ProjectId,
   type Town, type Player,
   type BuildingId,
 } from '../../shared/game.ts';
@@ -25,6 +25,11 @@ function farmNeeds(town: Town, me: Player, now: number): string {
 const TW = 96; // tile width
 const TH = 48; // tile height
 const N = 9; // grid size
+/** Where each finished project stands (grid coords). */
+const PROJECT_POS: Record<ProjectId, [number, number]> = {
+  well: [2.9, 5.8], lanterns: [0.3, 3.0], exchange: [8.6, 3.2], statue: [1.6, 3.9], bridge: [8.7, 7.4],
+  gardens: [2.3, 0.4], clock: [8.3, 1.2], fireworks: [0.5, 7.7],
+};
 const iso = (x: number, y: number) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
 
 const PLOTS: Record<BuildingId, [number, number]> = {
@@ -183,9 +188,10 @@ export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) =>
         })}
 
         {/* finished town projects stand around the square */}
-        {PROJECT_IDS.filter((id) => isDone(town, id)).map((id, i) => {
-          const p = iso(3 + i * 0.9, 5.6);
-          return <text key={id} x={p.x} y={p.y} fontSize="26" textAnchor="middle">{PROJECTS[id].icon}</text>;
+        {PROJECT_IDS.filter((id) => isDone(town, id)).map((id) => {
+          const [x, y] = PROJECT_POS[id];
+          const p = iso(x, y);
+          return <text key={id} x={p.x} y={p.y} fontSize="30" textAnchor="middle">{PROJECTS[id].icon}</text>;
         })}
         {/* forage spots: first to tap takes the item */}
         {forageLeft(town, now).map((id, spot) => {

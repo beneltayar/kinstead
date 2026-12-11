@@ -7,7 +7,7 @@ import { effLevel } from '../town/buildings.ts';
 import { item } from '../items/defs.ts';
 import { invMut, removeItems } from '../items/inventory.ts';
 
-export type ProjectId = 'well' | 'lanterns' | 'exchange' | 'statue' | 'bridge';
+export type ProjectId = 'well' | 'lanterns' | 'exchange' | 'statue' | 'bridge' | 'gardens' | 'clock' | 'fireworks';
 export interface ProjectDef {
   name: string; icon: string; townhall: number; blurb: string; reward: string;
   /** Needs: resources (incl. coins) from the town, or items (from a contributor's bag). */
@@ -27,6 +27,13 @@ export const PROJECTS: Record<ProjectId, ProjectDef> = {
   bridge: { name: 'Great bridge', icon: '🌉', townhall: 5, blurb: 'Open the road to the world.', reward: '+15% yield in every skill for everyone',
     needs: { stone: 12000, bars: 800, gear: 400, meals: 300, coins: 15000, shard: 25 },
     mods: (['mining', 'farming', 'smelting', 'grinding', 'blacksmithing', 'cooking'] as const).map((s) => ({ stat: `yield.${s}` as const, mult: 1.15 })) },
+  // decorations: pure pride (and the late-game coin sink)
+  gardens: { name: 'Flower gardens', icon: '🌷', townhall: 5, blurb: 'Colour along every path.', reward: 'A prettier town (decoration)',
+    needs: { coins: 10000, wheat: 5000, fiber: 30 } },
+  clock: { name: 'Clock tower', icon: '🕰️', townhall: 5, blurb: 'Everyone on time, finally.', reward: 'A landmark (decoration)',
+    needs: { coins: 25000, stone: 20000, gear: 300 } },
+  fireworks: { name: 'Founders festival', icon: '🎆', townhall: 5, blurb: 'A night to remember.', reward: 'Fireworks over the town (decoration)',
+    needs: { coins: 50000, meals: 500, gems: 1000 } },
 };
 export const PROJECT_IDS = Object.keys(PROJECTS) as ProjectId[];
 
