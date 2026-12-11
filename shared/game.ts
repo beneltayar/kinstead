@@ -206,11 +206,15 @@ export function terrainAt(idx: number): Terrain {
   return 'forest';
 }
 
-export type TileState =
+/** Kept across a tile's states: w = soil wet until (ms), spr = has a sprinkler. */
+export interface TileExtras { w?: number; spr?: boolean }
+export type TileState = TileExtras & (
   | { s: 'wild' }
   | { s: 'tilling'; start: number; until: number; by: string }
   | { s: 'tilled'; g?: number }
-  | { s: 'growing'; seed: SeedId; planted: number; until: number; fert?: boolean; g?: number };
+  // Crops grow only while wet: `grown` ms banked as of `since`, ripe when grown reaches `need`.
+  | { s: 'growing'; seed: SeedId; planted: number; need: number; grown: number; since: number; fert?: boolean; g?: number }
+);
 export interface FarmTile { idx: number; state: TileState; rev: number }
 
 export type SeedId = 'sprouts' | 'wheat' | 'barley' | 'golden';
@@ -230,13 +234,65 @@ export const tillMs = (terrain: Terrain, farmingLevel: number, hoe: number) =>
 /** Tiles one player can work at once. */
 export const workSlots = (farmingLevel: number) => 1 + Math.floor(farmingLevel / 5);
 
+// ---------- Water & weather ----------
+
+/** How long watered soil stays wet, by Watering Can level. */
+export const wateringMs = (can: number) => (10 + 5 * can) * 60_000;
+export const SPRINKLER_COST: Delta = { bars: 6, stone: 20 };
+export const SPRINKLER_LEVEL = 3; // farming level needed
+
+const HOUR = 3_600_000;
+function hash01(str: string) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 10000) / 10000;
+}
+/** Rain comes in hour-long spells, the same for everyone in the town (~1 hour in 5). */
+export const isRaining = (code: string, t: number) => hash01(`${code}:${Math.floor(t / HOUR)}`) < 0.2;
+export function nextWeatherChange(code: string, now: number) {
+  const raining = isRaining(code, now);
+  let h = Math.floor(now / HOUR) + 1;
+  while (isRaining(code, h * HOUR) === raining && h < Math.floor(now / HOUR) + 48) h++;
+  return h * HOUR;
+}
+
+export const isWet = (st: TileState, now: number, code: string) => !!st.spr || (st.w ?? 0) > now || isRaining(code, now);
+
+/** Wet time between `from` and `to`: sprinkler, watering window, or rain. */
+export function wetMs(st: TileState, from: number, to: number, code: string): number {
+  if (to <= from) return 0;
+  if (st.spr) return to - from;
+  let total = 0;
+  for (let t = from; t < to;) {
+    const end = Math.min(to, (Math.floor(t / HOUR) + 1) * HOUR);
+    if (isRaining(code, t)) total += end - t;
+    else total += Math.max(0, Math.min(end, st.w ?? 0) - t);
+    t = end;
+  }
+  return total;
+}
+
+type Growing = Extract<TileState, { s: 'growing' }>;
+export const grownAt = (st: Growing, now: number, code: string) => Math.min(st.need, st.grown + wetMs(st, st.since, now, code));
+
+/** Bank growth up to `now` (call before changing water/sprinkler/need). */
+function settle(st: TileState, now: number, code: string): TileState {
+  return st.s === 'growing' ? { ...st, grown: grownAt(st, now, code), since: now } : st;
+}
+
 /** Effective view of a tile at `now`: starter plots start tilled; finished work → tilled. */
-export function tileView(t: TileState, now: number, idx: number): TileState & { ripe?: boolean } {
+export function tileView(t: TileState, now: number, idx: number, code: string): TileState & { ripe?: boolean; wet?: boolean; grownNow?: number } {
   const terrain = terrainAt(idx);
-  if (t.s === 'wild' && terrain === 'plot') return { s: 'tilled', g: 0 };
-  if (t.s === 'tilling' && now >= t.until) return { s: 'tilled', g: TERRAIN[terrain].grade };
-  if (t.s === 'growing') return { ...t, ripe: now >= t.until };
-  return t;
+  const extras = { w: t.w, spr: t.spr, wet: isWet(t, now, code) };
+  if (t.s === 'wild' && terrain === 'plot') return { s: 'tilled', g: 0, ...extras };
+  if (t.s === 'tilling' && now >= t.until) return { s: 'tilled', g: TERRAIN[terrain].grade, ...extras };
+  if (t.s === 'growing') {
+    const legacy = (t as unknown as { until?: number }).until; // pre-watering crops: just ripen
+    if (t.need === undefined && legacy) return { ...t, ...extras, ripe: now >= legacy, need: 1, grown: now >= legacy ? 1 : 0, grownNow: now >= legacy ? 1 : 0 };
+    const g = grownAt(t, now, code);
+    return { ...t, ...extras, grownNow: g, ripe: g >= t.need };
+  }
+  return { ...t, ...extras };
 }
 export const soilGrade = (t: TileState) => ('g' in t && t.g !== undefined ? t.g : 0);
 
@@ -258,12 +314,19 @@ export const mineRunSeconds = (miningLevel: number) => 60 + Math.min(60, (mining
 
 // ---------- Perks: per-player upgrades beyond the main tool ----------
 
-export const PERKS = ['swing', 'stride'] as const;
+export const PERKS = ['swing', 'stride', 'can'] as const;
 export type PerkId = (typeof PERKS)[number];
 export const PERK_DEFS: Record<PerkId, { name: string; icon: string; skill: Skill; blurb: string }> = {
   swing: { name: 'Swing speed', icon: '💪', skill: 'mining', blurb: 'Shorter cooldown between pickaxe swings' },
   stride: { name: 'Boots', icon: '🥾', skill: 'mining', blurb: 'Shorter cooldown between steps' },
+  can: { name: 'Watering can', icon: '🚿', skill: 'farming', blurb: 'Watered soil stays wet longer' },
 };
+/** Human-readable effect of a perk at a level, for the upgrade button. */
+export function perkEffect(k: PerkId, lvl: number): string {
+  if (k === 'swing') return `${swingCooldownMs(lvl)}ms`;
+  if (k === 'stride') return `${moveCooldownMs(lvl)}ms`;
+  return `${wateringMs(lvl) / 60_000}m wet`;
+}
 export const swingCooldownMs = (lvl: number) => Math.max(90, Math.round(700 * 0.8 ** lvl));
 export const moveCooldownMs = (lvl: number) => Math.max(70, Math.round(400 * 0.8 ** lvl));
 /** Cheap first levels so new players feel the speed-up quickly; steeper after. */
@@ -360,13 +423,13 @@ export const actions = {
   till(town: Town, me: Player, idx: number, now: number) {
     const t = clone(town);
     const tile = t.farm[idx];
-    if (tileView(tile.state, now, idx).s !== 'wild') throw new Error('Tile is not wild');
+    if (tileView(tile.state, now, idx, t.code).s !== 'wild') throw new Error('Tile is not wild');
     const terrain = terrainAt(idx);
     if (me.tools.farming < TERRAIN[terrain].hoe) throw new Error(`${TERRAIN[terrain].name} needs a level ${TERRAIN[terrain].hoe} hoe`);
     const lvl = levelFromXp(me.xp.farming);
     const busy = t.farm.filter((f) => f.state.s === 'tilling' && f.state.by === me.id && now < f.state.until).length;
     if (busy >= workSlots(lvl)) throw new Error(`You can work ${workSlots(lvl)} tile(s) at once`);
-    tile.state = { s: 'tilling', start: now, until: now + tillMs(terrain, lvl, me.tools.farming), by: me.id };
+    tile.state = { s: 'tilling', start: now, until: now + tillMs(terrain, lvl, me.tools.farming), by: me.id, spr: tile.state.spr, w: tile.state.w };
     tile.rev++;
     return { town: t, tile };
   },
@@ -374,36 +437,57 @@ export const actions = {
     const t = clone(town);
     const tile = t.farm[idx];
     const def = SEEDS[seed];
-    const v = tileView(tile.state, now, idx);
+    const v = tileView(tile.state, now, idx, t.code);
     if (v.s !== 'tilled') throw new Error('Till the tile first');
     if (levelFromXp(me.xp.farming) < def.minLevel) throw new Error(`Needs farming level ${def.minLevel}`);
     const g = soilGrade(v);
     if (g < def.minSoil) throw new Error(`${def.name} needs ${SOIL_NAMES[def.minSoil].toLowerCase()} or better`);
     pay(t, def.cost);
-    tile.state = { s: 'growing', seed, planted: now, until: now + def.growMs, g };
+    tile.state = { s: 'growing', seed, planted: now, need: def.growMs, grown: 0, since: now, g, w: v.w, spr: v.spr };
     tile.rev++;
     return { town: t, tile, cost: def.cost };
+  },
+  water(town: Town, me: Player, idx: number, now: number) {
+    const t = clone(town);
+    const tile = t.farm[idx];
+    const v = tileView(tile.state, now, idx, t.code);
+    if (v.s === 'wild' || v.s === 'tilling') throw new Error('Nothing to water here');
+    if (v.spr || (v.w ?? 0) > now) throw new Error('Already watered');
+    tile.state = { ...settle(tile.state, now, t.code), w: now + wateringMs(me.tools.can) };
+    tile.rev++;
+    return { town: t, tile };
+  },
+  sprinkler(town: Town, me: Player, idx: number, now: number) {
+    const t = clone(town);
+    const tile = t.farm[idx];
+    if (levelFromXp(me.xp.farming) < SPRINKLER_LEVEL) throw new Error(`Sprinklers need farming level ${SPRINKLER_LEVEL}`);
+    if (tile.state.spr) throw new Error('Already has a sprinkler');
+    pay(t, SPRINKLER_COST);
+    tile.state = { ...settle(tile.state, now, t.code), spr: true };
+    tile.rev++;
+    return { town: t, tile, cost: SPRINKLER_COST };
   },
   fertilize(town: Town, me: Player, idx: number, now: number) {
     const t = clone(town);
     const tile = t.farm[idx];
-    const st = tile.state;
-    if (st.s !== 'growing' || st.fert || now >= st.until) throw new Error('Nothing to fertilize');
+    const v = tileView(tile.state, now, idx, t.code);
+    if (v.s !== 'growing' || v.fert || v.ripe) throw new Error('Nothing to fertilize');
     if (levelFromXp(me.xp.farming) < FERTILIZER_LEVEL) throw new Error(`Needs farming level ${FERTILIZER_LEVEL}`);
     pay(t, FERTILIZER_COST);
-    tile.state = { ...st, fert: true, until: now + Math.round((st.until - now) / 2) };
+    const st = settle(tile.state, now, t.code) as Growing;
+    tile.state = { ...st, fert: true, need: st.grown + Math.round((st.need - st.grown) / 2) };
     tile.rev++;
     return { town: t, tile, cost: FERTILIZER_COST };
   },
   harvest(town: Town, me: Player, idx: number, now: number) {
     const t = clone(town);
     const tile = t.farm[idx];
-    const st = tile.state;
-    if (st.s !== 'growing' || now < st.until) throw new Error('Not ripe yet');
-    const r = harvestResult(st.seed, soilGrade(st), levelFromXp(me.xp.farming), me.tools.farming);
+    const v = tileView(tile.state, now, idx, t.code);
+    if (v.s !== 'growing' || !v.ripe) throw new Error('Not ripe yet');
+    const r = harvestResult(v.seed, soilGrade(v), levelFromXp(me.xp.farming), me.tools.farming);
     addDelta(t.resources, r.gain);
     t.players.find((p) => p.id === me.id)!.xp.farming += r.xp;
-    tile.state = { s: 'tilled', g: soilGrade(st) };
+    tile.state = { s: 'tilled', g: soilGrade(v), w: tile.state.w, spr: tile.state.spr };
     tile.rev++;
     return { town: t, tile, result: r };
   },

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import {
   BUILDING_DEFS, RECIPES, SKILL_ICON, TIERS, TOOL_NAMES, actions, buildDurationMs, canAfford, effLevel, fmtDelta,
   isBuilding, isUnlocked, levelFromXp, maxCrafts, maxLevel, mentorMultiplier, pendingProduction, toolBonus, toolCost,
-  upgradeCost, xpForLevel, craftResult, PERKS, PERK_DEFS, upgradeToolCost, swingCooldownMs, moveCooldownMs, type BuildingId, type RunResult, type Skill,
+  upgradeCost, xpForLevel, craftResult, PERKS, PERK_DEFS, upgradeToolCost, perkEffect, type BuildingId, type RunResult, type Skill,
 } from '../../shared/game.ts';
 import * as api from './api.ts';
 import type { Ctx } from './App.tsx';
@@ -177,7 +177,6 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
                   const d = PERK_DEFS[k];
                   const lv = me.tools[k];
                   const c = upgradeToolCost(k, lv);
-                  const ms = k === 'swing' ? swingCooldownMs : moveCooldownMs;
                   return (
                     <button key={k} className="secondary" disabled={!canAfford(town.resources, c)} title={d.blurb}
                       onClick={() => act(
@@ -185,7 +184,7 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
                         (before) => api.upgradeTool(before, before.players.find((p) => p.id === me.id)!, k, c),
                         `${d.name} upgraded!`,
                       )}>
-                      {d.icon} {d.name} lv {lv} ({ms(lv)}ms → {ms(lv + 1)}ms) · {fmtDelta(c)}
+                      {d.icon} {d.name} lv {lv} ({perkEffect(k, lv)} → {perkEffect(k, lv + 1)}) · {fmtDelta(c)}
                     </button>
                   );
                 })}
