@@ -207,7 +207,11 @@ function playOnce(pid: string, skill: Skill, now: number): number {
     const s = samples[Math.floor(rng() * samples.length)];
     r = s.result; ms = s.ms + 10_000; // + walking in/out
   } else if (RECIPES[skill]) {
-    const max = maxCrafts(town.resources, RECIPES[skill]!);
+    // like a sensible player: don't craft away what the next Town Hall still needs
+    const need = upgradeCost('townhall', town.buildings.townhall.level);
+    const spare = { ...town.resources };
+    for (const [r, n] of Object.entries(need)) spare[r as keyof typeof spare] = Math.max(0, spare[r as keyof typeof spare] - n!);
+    const max = maxCrafts(spare, RECIPES[skill]!);
     if (max === 0) return 0;
     const m = CRAFT_RUN[skill as keyof typeof CRAFT_RUN](tier);
     const hit = HIT || HIT_BY_TIER[tier];
