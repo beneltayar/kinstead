@@ -177,3 +177,63 @@ export async function upgradeTool(town: Town, me: Player, skill: Skill) {
 const KEY_TOWN = 'kinstead.town';
 export const loadTownCode = () => localStorage.getItem(KEY_TOWN);
 export const saveTownCode = (c: string | null) => (c ? localStorage.setItem(KEY_TOWN, c) : localStorage.removeItem(KEY_TOWN));
+
+// ---------- Optimistic local versions (instant UI; server call runs in the background) ----------
+
+function cloneTown(t: Town): Town {
+  return structuredClone(t);
+}
+function applyDelta(t: Town, d: Delta) {
+  for (const [k, v] of Object.entries(d)) t.resources[k as keyof Resources] += v ?? 0;
+}
+function affordOrThrow(t: Town, d: Delta) {
+  for (const [k, v] of Object.entries(d)) if (t.resources[k as keyof Resources] + (v ?? 0) < 0) throw new Error('Not enough resources');
+}
+
+export const local = {
+  collect(town: Town, now = Date.now()): Town {
+    const t = cloneTown(town);
+    for (const id of BUILDINGS) {
+      const r = BUILDING_DEFS[id].produces;
+      const amt = pendingProduction(t.buildings[id], id, now);
+      if (!r || amt <= 0) continue;
+      t.resources[r] += amt;
+      t.buildings[id].lastCollected = now;
+    }
+    return t;
+  },
+  playMiniGame(town: Town, meId: string, skill: Skill, tier: number, score: number, mentorId?: string): Town {
+    const t = cloneTown(town);
+    const me = t.players.find((p) => p.id === meId)!;
+    const r = miniGameReward(skill, tier, score, me.tools[skill]);
+    const d = sum(r.resources, neg(r.cost));
+    affordOrThrow(t, d);
+    applyDelta(t, d);
+    const mentor = t.players.find((p) => p.id === mentorId && p.id !== meId);
+    const mult = mentor ? mentorMultiplier(levelFromXp(mentor.xp[skill]), levelFromXp(me.xp[skill])) : 1;
+    me.xp[skill] += Math.floor(r.xp * mult);
+    return t;
+  },
+  upgradeBuilding(town: Town, id: BuildingId, now = Date.now()): Town {
+    const t = cloneTown(town);
+    const b = t.buildings[id];
+    if (b.level >= maxBuildingLevel(t, id)) throw new Error('Upgrade the Town Hall first');
+    const cost = neg(upgradeCost(id, b.level));
+    affordOrThrow(t, cost);
+    applyDelta(t, cost);
+    const r = BUILDING_DEFS[id].produces;
+    if (r) t.resources[r] += pendingProduction(b, id, now);
+    b.level++;
+    b.lastCollected = now;
+    return t;
+  },
+  upgradeTool(town: Town, meId: string, skill: Skill): Town {
+    const t = cloneTown(town);
+    const me = t.players.find((p) => p.id === meId)!;
+    const cost = neg(toolCost(me.tools[skill]));
+    affordOrThrow(t, cost);
+    applyDelta(t, cost);
+    me.tools[skill]++;
+    return t;
+  },
+};

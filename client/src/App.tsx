@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session as AuthSession } from '@supabase/supabase-js';
 import {
   BUILDINGS, BUILDING_DEFS, RESOURCES, SKILLS, TIERS, TOOL_NAMES, STORAGE_HOURS,
   canAfford, levelFromXp, maxBuildingLevel, mentorMultiplier, pendingProduction,
-  toolBonus, toolCost, upgradeCost, xpForLevel,
+  miniGameReward, toolBonus, toolCost, upgradeCost, xpForLevel,
   type Resources, type Skill, type Town,
 } from '../../shared/game.ts';
 import * as api from './api.ts';
@@ -89,8 +89,13 @@ function TownView({ code, userId, onLeave }: { code: string; userId: string; onL
   const [toast, setToast] = useState('');
   const [mentorId, setMentorId] = useState('');
 
+  // Server calls run one at a time, in order, behind the instant local update.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const inFlight = useRef(0);
+
   const refresh = useCallback(() => {
-    api.getTown(code).then(setTown).catch(() => onLeave());
+    if (inFlight.current > 0) return; // don't overwrite optimistic state mid-sync; we refresh after
+    api.getTown(code).then((t) => { if (inFlight.current === 0) setTown(t); }).catch(() => onLeave());
   }, [code, onLeave]);
 
   useEffect(() => {
@@ -104,8 +109,21 @@ function TownView({ code, userId, onLeave }: { code: string; userId: string; onL
   }, [code, refresh]);
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3000); };
-  const act = (p: Promise<unknown>, msg?: string) =>
-    p.then(() => { if (msg) flash(msg); }).catch((e) => flash(`⚠️ ${e.message}`)).finally(refresh);
+
+  /** Apply `localFn` to the screen now; send `serverFn` (given the pre-action state) in the background. */
+  const act = (localFn: (t: Town) => Town, serverFn: (t: Town) => Promise<unknown>, msg?: string) => {
+    if (!town) return;
+    let next: Town;
+    try { next = localFn(town); } catch (e) { flash(`⚠️ ${(e as Error).message}`); return; }
+    const before = town;
+    setTown(next);
+    if (msg) flash(msg);
+    inFlight.current++;
+    queue.current = queue.current
+      .then(() => serverFn(before))
+      .catch((e) => flash(`⚠️ ${e.message} — resyncing`))
+      .finally(() => { inFlight.current--; refresh(); });
+  };
 
   if (!town) return <div className="lobby">Loading…</div>;
   const me = town.players.find((p) => p.id === userId);
@@ -116,13 +134,13 @@ function TownView({ code, userId, onLeave }: { code: string; userId: string; onL
     const p = playing!;
     setPlaying(null);
     if (score <= 0) return;
-    api.playMiniGame(town, me, p.skill, p.tier, score, p.mentorId)
-      .then((r) => {
-        const g = Object.entries(r.gained).map(([k, v]) => `+${v}${RES_ICON[k as keyof typeof RES_ICON]}`).join(' ');
-        flash(`${g} · +${r.xp} xp${r.mentorMult > 1 ? ` (mentor x${r.mentorMult})` : ''}`);
-      })
-      .catch((e) => flash(`⚠️ ${e.message}`))
-      .finally(refresh);
+    const r = miniGameReward(p.skill, p.tier, score, me.tools[p.skill]);
+    const g = Object.entries(r.resources).map(([k, v]) => `+${v}${RES_ICON[k as keyof typeof RES_ICON]}`).join(' ');
+    act(
+      (t) => api.local.playMiniGame(t, me.id, p.skill, p.tier, score, p.mentorId),
+      (t) => api.playMiniGame(t, t.players.find((x) => x.id === me.id)!, p.skill, p.tier, score, p.mentorId),
+      `${g} · +xp`,
+    );
   };
 
   if (playing) {
@@ -155,7 +173,7 @@ function TownView({ code, userId, onLeave }: { code: string; userId: string; onL
       <section>
         <div className="row">
           <h2>Buildings</h2>
-          <button disabled={totalPending <= 0} onClick={() => act(api.collect(town, me), 'Collected!')}>
+          <button disabled={totalPending <= 0} onClick={() => act((t) => api.local.collect(t), (t) => api.collect(t, me), 'Collected!')}>
             Collect all ({totalPending})
           </button>
         </div>
@@ -175,7 +193,7 @@ function TownView({ code, userId, onLeave }: { code: string; userId: string; onL
                 )}
                 {def.produces && b.level === 0 && <p>Not built yet</p>}
                 {id === 'townhall' && <p>Caps other buildings at lv {b.level + 1}</p>}
-                <button disabled={capped || !canAfford(town.resources, cost)} onClick={() => act(api.upgradeBuilding(town, me, id))}>
+                <button disabled={capped || !canAfford(town.resources, cost)} onClick={() => act((t) => api.local.upgradeBuilding(t, id), (t) => api.upgradeBuilding(t, me, id))}>
                   {capped ? 'Needs Town Hall' : `${b.level ? 'Upgrade' : 'Build'} · ${fmtCost(cost)}`}
                 </button>
               </div>
@@ -218,7 +236,7 @@ function TownView({ code, userId, onLeave }: { code: string; userId: string; onL
                     </button>
                   ))}
                 </div>
-                <button className="secondary" disabled={!canAfford(town.resources, tCost)} onClick={() => act(api.upgradeTool(town, me, s))}>
+                <button className="secondary" disabled={!canAfford(town.resources, tCost)} onClick={() => act((t) => api.local.upgradeTool(t, me.id, s), (t) => api.upgradeTool(t, t.players.find((x) => x.id === me.id)!, s))}>
                   {TOOL_NAMES[s]} lv {tool} (x{toolBonus(tool).toFixed(1)}) → {fmtCost(tCost)}
                 </button>
               </div>
