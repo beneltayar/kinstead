@@ -126,7 +126,8 @@ export function maxBuildingLevel(town: Town, id: BuildingId): number {
 export function pendingProduction(b: Building, id: BuildingId, now: number): number {
   const def = BUILDING_DEFS[id];
   if (!def.produces || b.level <= 0) return 0;
-  const hours = Math.min((now - b.lastCollected) / 3_600_000, STORAGE_HOURS);
+  // Clamp at 0: the UI clock can lag a just-collected timestamp by up to a second.
+  const hours = Math.max(0, Math.min((now - b.lastCollected) / 3_600_000, STORAGE_HOURS));
   return Math.floor(hours * def.perHourPerLevel * b.level);
 }
 
