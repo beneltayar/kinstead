@@ -55,3 +55,11 @@ The sim bot plays sensibly (crafts what the town needs); a wasteful bot hides ba
 ### Later
 - Equipment beyond tools (rings/charms), cosmetics for houses
 - Push notifications ("your barley is ripe") — needs a push server; the badge covers it for now
+
+## Proposal: raids (async co-op, not live) — awaiting approval
+- A **boss** appears in the mine every Monday as a shared entity (`kind: 'raid'`, `state: { hp, hits: {playerId: dmg} }`, CAS on `rev`). No new table.
+- Anyone hits it during a normal dive at its depth: damage = `pickPower` per swing, costs energy as usual. Works async: no one needs to be online together.
+- HP scales with the number of town members, so it takes the whole week if everyone plays a bit.
+- On defeat: everyone who hit it gets loot scaled by their share (gems, shards, a rare item); the town gets coins. The feed credits the top hitter.
+- Undefeated by Sunday: it leaves, no penalty (cozy).
+- Fits the rules: one feature folder `shared/features/raids/`, one entity kind, stats-driven, no migration.
