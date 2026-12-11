@@ -7,7 +7,7 @@ import { effLevel } from '../town/buildings.ts';
 import { item } from '../items/defs.ts';
 import { invMut, removeItems } from '../items/inventory.ts';
 
-export type ProjectId = 'well' | 'lanterns' | 'exchange' | 'statue' | 'bridge' | 'gardens' | 'clock' | 'fireworks';
+export type ProjectId = 'well' | 'lanterns' | 'exchange' | 'statue' | 'bridge' | 'gardens' | 'clock' | 'fireworks' | 'rail' | 'observatory' | 'academy';
 export interface ProjectDef {
   name: string; icon: string; townhall: number; blurb: string; reward: string;
   /** Needs: resources (incl. coins) from the town, or items (from a contributor's bag). */
@@ -34,6 +34,14 @@ export const PROJECTS: Record<ProjectId, ProjectDef> = {
     needs: { coins: 25000, stone: 20000, gear: 300 } },
   fireworks: { name: 'Founders festival', icon: '🎆', townhall: 5, blurb: 'A night to remember.', reward: 'Fireworks over the town (decoration)',
     needs: { coins: 50000, meals: 500, gems: 1000 } },
+  // endgame: big shared goals with permanent bonuses, after Town Hall 5
+  rail: { name: 'Mine railway', icon: '🛤️', townhall: 5, blurb: 'Carts on rails, all the way down.', reward: 'Pickaxes swing 15% faster for everyone',
+    needs: { bars: 2000, gear: 800, stone: 40000, coins: 60000 }, mods: [{ stat: 'swingMs', mult: 0.85 }] },
+  observatory: { name: 'Observatory', icon: '🔭', townhall: 5, blurb: 'Read the stars, breathe deep.', reward: '+25 max energy underground for everyone',
+    needs: { gems: 3000, shard: 40, nugget: 40, coins: 80000 }, mods: [{ stat: 'maxEnergy', add: 25 }] },
+  academy: { name: 'Town academy', icon: '🎓', townhall: 5, blurb: 'Everyone teaches what they know.', reward: '+15% xp in every skill for everyone',
+    needs: { meals: 1500, flour: 3000, gear: 1000, coins: 120000 },
+    mods: (['mining', 'farming', 'smelting', 'grinding', 'blacksmithing', 'cooking'] as const).map((s) => ({ stat: `xp.${s}` as const, mult: 1.15 })) },
 };
 export const PROJECT_IDS = Object.keys(PROJECTS) as ProjectId[];
 

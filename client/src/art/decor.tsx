@@ -59,6 +59,29 @@ const Lantern = ({ x }: { x: number }) => (
 const Flower = ({ x, y, c }: { x: number; y: number; c: string }) => <circle cx={x} cy={y} r="3" fill={c} stroke="#fff4e0" strokeWidth="1" />;
 
 const ART: Record<ProjectId, () => ReactElement> = {
+  rail: () => (
+    <g>
+      <path d="M -26 6 L 26 -6 M -26 12 L 26 0" stroke="#6b4a2f" strokeWidth="2.5" />
+      {[-18, -6, 6, 18].map((x) => <path key={x} d={`M ${x} 9 L ${x + 2} -1`} stroke="#8a6240" strokeWidth="3" />)}
+      <Box w={18} h={10} color="#7a7268" />
+    </g>
+  ),
+  observatory: () => (
+    <g>
+      <Shadow w={30} />
+      <Box w={24} h={20} color="#e8dcc0" />
+      <path d="M -12 -20 A 12 12 0 0 1 12 -20 Z" fill="#7a8fb0" {...line} />
+      <rect x="2" y="-36" width="5" height="14" transform="rotate(30 4 -29)" fill="#4a4a5a" {...line} />
+    </g>
+  ),
+  academy: () => (
+    <g>
+      <Shadow w={42} />
+      <Box w={38} h={20} color="#efe6d2" />
+      <polygon points="-21,-20 21,-20 0,-34" fill="#a3402c" {...line} />
+      {[-12, -4, 4, 12].map((x) => <rect key={x} x={x - 1.5} y="-18" width="3" height="16" fill="#fff8ea" {...line} strokeWidth={0.8} />)}
+    </g>
+  ),
   well: () => (
     <g>
       <Shadow w={30} />

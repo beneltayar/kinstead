@@ -21,7 +21,7 @@ const N = 9; // grid size
 /** Where each finished project stands (grid coords). */
 const PROJECT_POS: Record<ProjectId, [number, number]> = {
   well: [2.9, 5.8], lanterns: [0.3, 3.0], exchange: [8.6, 3.2], statue: [1.6, 3.9], bridge: [8.7, 7.4],
-  gardens: [2.3, 0.4], clock: [8.3, 1.2], fireworks: [0.5, 7.7],
+  gardens: [2.3, 0.4], clock: [8.3, 1.2], fireworks: [0.5, 7.7], rail: [0.2, 6.8], observatory: [7.0, 0.1], academy: [8.9, 4.2],
 };
 const iso = (x: number, y: number) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
 
