@@ -30,6 +30,8 @@ TH2 day 1 · TH3 day 3–4 · TH4 ~day 9 · TH5 ~day 20 · skill 10 in ~1 week �
 - Mine: visible depth layers, deep finds (nuggets/shards), gas pockets
 - Gear crafting upgrades what you wear · phone layout pass
 - Decoration projects at Town Hall 5 (late coin sink, shown on the map)
+- Hall of fame (best runs, deepest dive) · ⭐ on crops still on track for Perfect
+- Installable on phones; ripe crops on the tab title / app badge (no server needed)
 
 ### Decided against (for now)
 - Bounty board: overlaps town projects; more code for little new fun.
@@ -45,4 +47,4 @@ TH2 day 1 · TH3 day 3–4 · TH4 ~day 9 · TH5 ~day 20 · skill 10 in ~1 week �
 
 ### Later
 - Equipment beyond tools (rings/charms), cosmetics for houses
-- Notifications ("your barley is ripe")
+- Push notifications ("your barley is ripe") — needs a push server; the badge covers it for now
