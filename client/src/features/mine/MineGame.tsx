@@ -227,10 +227,12 @@ export function MineGame({ onDone, record, ...params }: Props) {
         {(r.p.snacks ?? 0) > 0 && <button className="small" disabled={r.snacksEaten >= (r.p.snacks ?? 0)} onClick={eat}>🥪 Eat ({(r.p.snacks ?? 0) - r.snacksEaten})</button>}
       </div>
       <div className="energy"><div className={pct < 0.25 ? 'low' : ''} style={{ width: `${pct * 100}%` }} /><span>🫁 {Math.ceil(hud.energy)}/{r.maxEnergy}</span></div>
-      <canvas ref={canvas} width={W * T} height={VIEW_ROWS * T} onClick={onClick} className="mine-canvas" />
-      <div className="dpad">
-        {dbtn([0, -1], '▲')}
-        <div>{dbtn([-1, 0], '◀')}{dbtn([0, 1], '▼')}{dbtn([1, 0], '▶')}</div>
+      <div className="mine-play">
+        <canvas ref={canvas} width={W * T} height={VIEW_ROWS * T} onClick={onClick} className="mine-canvas" />
+        <div className="dpad">
+          {dbtn([0, -1], '▲')}
+          <div>{dbtn([-1, 0], '◀')}{dbtn([0, 1], '▼')}{dbtn([1, 0], '▶')}</div>
+        </div>
       </div>
       {msg && <p className="good">{msg}</p>}
       {hud.failed && <p className="err">😵 You passed out! Lost {fmtDelta(runValue(r, hud.lost)) || 'nothing'} — only deposited loot is safe.</p>}

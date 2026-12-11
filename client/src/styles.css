@@ -210,3 +210,10 @@ button.small { padding: 0.25rem 0.55rem; font-size: 0.8rem; }
 .firework { transform-box: fill-box; transform-origin: center; animation: burst 2.4s ease-out infinite; }
 @keyframes burst { 0% { opacity: 0; transform: scale(0.3) translateY(10px); } 30% { opacity: 1; transform: scale(1.3) translateY(-30px); } 100% { opacity: 0; transform: scale(1.8) translateY(-40px); } }
 @media (prefers-reduced-motion: reduce) { .firework, .rainfx i { animation: none; } }
+
+.mine-play { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+/* phone held sideways: canvas fits the height, D-pad sits beside it */
+@media (orientation: landscape) and (max-height: 500px) {
+  .mine-play { flex-direction: row; justify-content: center; }
+  .mine-canvas { width: auto; height: calc(100svh - 135px); }
+}
