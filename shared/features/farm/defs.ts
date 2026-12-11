@@ -42,8 +42,8 @@ export interface SeedDef { name: string; minLevel: number; minSoil: number; grow
 export const SEEDS: Record<SeedId, SeedDef> = {
   sprouts: { name: 'Sprouts', minLevel: 1, minSoil: 0, growMs: 40_000, yield: 2, cost: {}, icon: '🥬' },
   wheat: { name: 'Wheat', minLevel: 1, minSoil: 1, growMs: 10 * 60_000, yield: 8, cost: {}, icon: '🌾' },
-  barley: { name: 'Barley', minLevel: 5, minSoil: 2, growMs: 45 * 60_000, yield: 35, cost: { wheat: 4 }, icon: '🌿' },
-  golden: { name: 'Golden wheat', minLevel: 10, minSoil: 3, growMs: 3 * 3_600_000, yield: 140, cost: { wheat: 15, gems: 1 }, icon: '✨' },
+  barley: { name: 'Barley', minLevel: 5, minSoil: 2, growMs: 45 * 60_000, yield: 20, cost: { wheat: 4 }, icon: '🌿' },
+  golden: { name: 'Golden wheat', minLevel: 10, minSoil: 3, growMs: 3 * 3_600_000, yield: 60, cost: { wheat: 15, gems: 1 }, icon: '✨' },
 };
 export const FERTILIZER_LEVEL = 3;
 export const FERTILIZER_COST: Delta = { flour: 2 };

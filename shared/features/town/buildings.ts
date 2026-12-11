@@ -33,20 +33,21 @@ export const TOWNHALL_MAX = 5;
 export const STARTING_BUILDINGS: BuildingId[] = ['townhall', 'mine', 'farm'];
 
 export function upgradeCost(id: BuildingId, currentLevel: number): Delta {
-  const m = 1.7 ** currentLevel;
+  // The Town Hall gates everything, so it climbs steeper than other buildings.
+  const m = 2.7 ** currentLevel * (id === 'townhall' ? 1.6 ** currentLevel : 1);
   const out: Delta = {};
   for (const [r, v] of Object.entries(BUILDING_DEFS[id].baseCost)) out[r as Resource] = Math.round(v! * m);
   // Later levels need refined goods, so the whole chain matters.
-  if (currentLevel >= 2) out.bars = (out.bars ?? 0) + Math.round(10 * 1.6 ** (currentLevel - 2));
-  if (currentLevel >= 3) out.gear = (out.gear ?? 0) + Math.round(5 * 1.6 ** (currentLevel - 3));
-  if (currentLevel >= 3) out.meals = (out.meals ?? 0) + Math.round(5 * 1.6 ** (currentLevel - 3));
+  if (currentLevel >= 2) out.bars = (out.bars ?? 0) + Math.round(15 * 2.5 ** (currentLevel - 2));
+  if (currentLevel >= 3) out.gear = (out.gear ?? 0) + Math.round(10 * 2.5 ** (currentLevel - 3));
+  if (currentLevel >= 3) out.meals = (out.meals ?? 0) + Math.round(10 * 2.5 ** (currentLevel - 3));
   return out;
 }
 
 /** Real time to go from currentLevel to currentLevel+1. */
 export function buildDurationMs(id: BuildingId, currentLevel: number): number {
-  const minutes = 2 * 3 ** currentLevel; // 2m, 6m, 18m, 54m, 2.7h, 8h…
-  return minutes * 60_000 * (id === 'townhall' ? 1.5 : 1);
+  const minutes = 5 * 3 ** currentLevel; // 5m, 15m, 45m, 2.25h, 6.75h…
+  return minutes * 60_000 * (id === 'townhall' ? 3 : 1);
 }
 
 export interface Building {

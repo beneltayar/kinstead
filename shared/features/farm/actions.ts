@@ -14,9 +14,9 @@ type Growing = Extract<TileState, { s: 'growing' }>;
 export function harvestResult(seed: SeedId, grade: number, farmingLevel: number, yieldMult: number): RunResult {
   const def = SEEDS[seed];
   return {
-    gain: { wheat: Math.floor(def.yield * (1 + 0.25 * grade) * (1 + 0.05 * (farmingLevel - 1)) * yieldMult) },
+    gain: { wheat: Math.floor(def.yield * (1 + 0.25 * grade) * (1 + 0.02 * (farmingLevel - 1)) * yieldMult) },
     cost: {},
-    xp: Math.max(2, Math.round(def.growMs / 60_000) * 2 + 3),
+    xp: Math.round(4 + 12 * Math.sqrt(def.growMs / 60_000)), // diminishing: long crops are mostly about yield
   };
 }
 

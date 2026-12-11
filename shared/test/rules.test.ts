@@ -17,7 +17,7 @@ describe('stats', () => {
     const a = stats(t, 'a', T0);
     expect(a.pickPower).toBe(1.5);
     expect(a.swingMs).toBe(Math.round(700 * 0.8 ** 3));
-    expect(stats(t, 'b', T0)['xp.mining']).toBe(3); // 5-level gap → ×3
+    expect(stats(t, 'b', T0)['xp.mining']).toBe(2); // 5-level gap → ×2
   });
 });
 
@@ -76,5 +76,15 @@ describe('generic sync diff', () => {
     expect(ch[0].prevRev).toBe(0);
     const up = changedEntities(before, actions.startUpgrade(before, 'mine', T0));
     expect(up.map((c) => c.row.key)).toEqual(['mine']);
+  });
+});
+
+import { levelFromXp } from '../game.ts';
+describe('xp curve', () => {
+  it('exact thresholds give the new level', () => {
+    for (let l = 1; l <= 40; l++) {
+      expect(levelFromXp(xpForLevel(l))).toBe(l);
+      if (l > 1) expect(levelFromXp(xpForLevel(l) - 1)).toBe(l - 1);
+    }
   });
 });

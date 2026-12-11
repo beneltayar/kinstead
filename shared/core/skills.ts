@@ -14,18 +14,25 @@ export const TOOL_NAMES: Record<Skill, string> = {
 };
 
 /** Level n requires 50 * (n-1)^2 total xp. */
-export const levelFromXp = (xp: number) => Math.floor(Math.sqrt(xp / 50)) + 1;
-export const xpForLevel = (level: number) => 50 * (level - 1) ** 2;
+// XP curve: level n needs XP_BASE * (n-1)^XP_POW total xp.
+const XP_BASE = 100, XP_POW = 2.5;
+export const xpForLevel = (level: number) => Math.round(XP_BASE * (level - 1) ** XP_POW);
+export function levelFromXp(xp: number) {
+  let l = Math.floor((Math.max(0, xp) / XP_BASE) ** (1 / XP_POW)) + 1; // estimate, then fix rounding
+  while (xp >= xpForLevel(l + 1)) l++;
+  while (l > 1 && xp < xpForLevel(l)) l--;
+  return l;
+}
 
 export interface Tier { name: string; minLevel: number; rewardMult: number; xpMult: number }
 export const TIERS: Tier[] = [
   { name: 'Novice', minLevel: 1, rewardMult: 1, xpMult: 1 },
-  { name: 'Adept', minLevel: 5, rewardMult: 1.8, xpMult: 1.5 },
-  { name: 'Expert', minLevel: 10, rewardMult: 3, xpMult: 2.2 },
-  { name: 'Master', minLevel: 20, rewardMult: 5, xpMult: 3 },
+  { name: 'Adept', minLevel: 5, rewardMult: 1.4, xpMult: 1.3 },
+  { name: 'Expert', minLevel: 10, rewardMult: 1.9, xpMult: 1.6 },
+  { name: 'Master', minLevel: 20, rewardMult: 2.5, xpMult: 2 },
 ];
 
-export const toolBonus = (toolLevel: number) => 1 + 0.2 * toolLevel;
+export const toolBonus = (toolLevel: number) => 1 + 0.15 * toolLevel;
 /**
  * Personal tools are paid with *other* games' goods, so every skill feeds the others:
  * miners buy pickaxes with farm produce, farmers buy hoes with mine output, and so on.
@@ -43,7 +50,7 @@ export function toolCost(skill: Skill, toolLevel: number): Delta {
   const [a, b, c] = TOOL_CURRENCIES[skill];
   if (toolLevel === 0) return { [a]: 10 };
   if (toolLevel === 1) return { [a]: 30 };
-  const m = 1.8 ** (toolLevel - 2);
+  const m = 2.2 ** (toolLevel - 2);
   if (toolLevel < 4) return { [a]: Math.round(60 * m), [b]: Math.round(10 * m) };
   return { [b]: Math.round(25 * m), [c]: Math.round(6 * m) };
 }
@@ -52,9 +59,9 @@ export function toolCost(skill: Skill, toolLevel: number): Delta {
 export function mentorMultiplier(mentorLevel: number, menteeLevel: number): number {
   const gap = mentorLevel - menteeLevel;
   if (gap <= 0) return 1;
-  if (gap < 5) return 2;
-  if (gap < 10) return 3;
-  return 4;
+  if (gap < 5) return 1.5;
+  if (gap < 10) return 2;
+  return 2.5;
 }
 
 /** Automatic mentoring: the town's best player in a skill mentors everyone below them. */
