@@ -30,6 +30,7 @@ The sim bot plays sensibly (crafts what the town needs); a wasteful bot hides ba
 - Town projects (shared multi-day goals, permanent bonuses, main coin sink)
 - Personal-best runs · perfect crops · crafting games with perfect hits + streaks
 - Daily rich ore vein per town (a fresh reason to dive each day)
+- Seasonal crops: one crop in season each week (×1.5 harvest)
 - Market sells only spare stock (the next Town Hall's needs are protected)
 - Phone: emulated touch play-tested for every game; real-device check pending
 - Mine: visible depth layers, deep finds (nuggets/shards), gas pockets
@@ -47,7 +48,7 @@ The sim bot plays sensibly (crafts what the town needs); a wasteful bot hides ba
 ### Next
 - Endgame beyond decorations: a second project tier or prestige, once players get there.
 - Crafting games: tune perfect-hit sizes once real players report back.
-- Farm: seasonal crops.
+
 - Raids (live co-op) — needs design.
 
 ### Later
