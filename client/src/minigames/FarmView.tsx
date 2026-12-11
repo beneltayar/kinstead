@@ -116,7 +116,7 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
             pct = (now - v.start) / (v.until - v.start);
           }
           const wetCls = v.wet ? ' wet' : ' dry';
-          if (v.s === 'tilled') { cls = `soil ${SOIL_CLASS[soilGrade(v)]}${wetCls}`; label = 'Plant'; }
+          if (v.s === 'tilled') { cls = `soil ${SOIL_CLASS[soilGrade(v)]}${wetCls}`; label = `🌱 ${SOIL_NAMES[soilGrade(v)].split(' ')[0]}`; }
           if (v.s === 'growing') {
             cls = `soil ${SOIL_CLASS[soilGrade(v)]}${v.ripe ? ' ripe' : wetCls}`;
             pct = Math.min(1, (v.grownNow ?? 0) / v.need);

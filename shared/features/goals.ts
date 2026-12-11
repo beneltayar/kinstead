@@ -10,6 +10,9 @@ export interface Goal { icon: string; text: string; pct?: number; kind: 'now' | 
 
 export function goals(t: Town, me: Player, now: number): Goal[] {
   const out: Goal[] = [];
+  // first steps for a new player
+  if (!me.xp.mining) out.push({ icon: '⛏️', text: 'Start here: dig in the mine, bring ore back up to the cart', kind: 'now', open: 'mine' });
+  if (!me.xp.farming) out.push({ icon: '🌱', text: 'Plant sprouts at the farm, water them, harvest', kind: 'now', open: 'farm' });
   // now (farm and mine needs already show on the map)
   const forage = forageLeft(t, now).filter(Boolean).length;
   if (forage) out.push({ icon: '🌿', text: `${forage} forage spot${forage > 1 ? 's' : ''} on the map`, kind: 'now' });
@@ -31,7 +34,7 @@ export function goals(t: Town, me: Player, now: number): Goal[] {
     const tier = TIERS.find((x) => x.minLevel > l);
     return tier ? [{ s, tier, l, pct: me.xp[s] / xpForLevel(tier.minLevel) }] : [];
   }).sort((a, b) => b.pct - a.pct)[0];
-  if (next) out.push({ icon: SKILL_ICON[next.s], text: `${next.s} ${next.tier.name} at level ${next.tier.minLevel} (you're ${next.l})`, kind: 'today', pct: next.pct });
+  if (next) out.push({ icon: SKILL_ICON[next.s], text: `${next.s[0].toUpperCase() + next.s.slice(1)} ${next.tier.name} at level ${next.tier.minLevel} (you're ${next.l})`, kind: 'today', pct: next.pct });
 
   // week: the town project
   const proj = PROJECT_IDS.find((id) => !isDone(t, id) && effLevel(th, now) >= PROJECTS[id].townhall);
