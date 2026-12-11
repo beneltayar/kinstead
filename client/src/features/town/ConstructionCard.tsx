@@ -57,7 +57,7 @@ export function IdleCard({ ctx, id }: { ctx: Ctx; id: BuildingId }) {
   const workers = workersAt(town, id);
   const here = postOf(me) === id;
   const per = fmtDelta(scaleDelta(POST_RATES[id] ?? {}, effLevel(town.buildings[id], now)), '+');
-  const collect = () => act((t) => actions.collect(t, Date.now()).town, `Collected ${fmtDelta(pending, '+')}`, `${me.name} collected ${fmtDelta(pending)}`);
+  const collect = () => act((t) => actions.collect(t, Date.now()).town, `Collected ${fmtDelta(pending, '+')}`, `${me.name} collected ${fmtDelta(pending)}${workers.length ? ` — thanks to ${workers.map((w) => w.name).join(' & ')}'s work` : ''}`);
   const post = (to: BuildingId | null) => act((t) => actions.post(t, me.id, to, Date.now()),
     to ? `You're working at the ${BUILDING_DEFS[id].name}` : 'You left your post',
     to ? `${me.name} started working at the ${BUILDING_DEFS[id].name}` : undefined);
