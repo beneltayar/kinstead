@@ -27,6 +27,15 @@ export const displayName = (s: AuthSession) => {
 
 // ---------- Helpers ----------
 
+/** Retry a request that is safe to repeat (flaky phone connections): 3 retries, 1s/2s/4s apart. */
+async function retry<R extends { error: { code?: string } | null }>(req: () => PromiseLike<R>): Promise<R> {
+  for (let tries = 0; ; tries++) {
+    const r = await req();
+    if (!r.error || r.error.code === 'PGRST202' || tries >= 3) return r;
+    await new Promise((ok) => setTimeout(ok, 1000 * 2 ** tries));
+  }
+}
+
 function check<T>(r: { data: T; error: { message: string } | null }): NonNullable<T> {
   if (r.error) throw new Error(r.error.message);
   return r.data as NonNullable<T>;
@@ -36,7 +45,13 @@ async function addRes(code: string, d: Delta): Promise<void> {
   if (DEMO) return;
   const delta = Object.fromEntries(Object.entries(d).filter(([, v]) => v));
   if (!Object.keys(delta).length) return;
-  if (!check(await sb.rpc('add_res', { p_code: code, delta }))) throw new Error('Not enough resources');
+  // one op id per change: add_res_once applies it at most once, so a lost reply can be retried
+  const p_op = crypto.randomUUID();
+  const r = await retry(() => sb.rpc('add_res_once', { p_code: code, delta, p_op }));
+  const ok = r.error?.code === 'PGRST202' // migration 005 not run yet: the old, non-retryable call
+    ? check(await sb.rpc('add_res', { p_code: code, delta }))
+    : check(r);
+  if (!ok) throw new Error('Not enough resources');
 }
 export async function log(code: string, text: string) {
   if (DEMO) return;
@@ -165,13 +180,8 @@ export async function persist(before: Town, after: Town, meId: string, feed?: st
 
   const b = before.players.find((p) => p.id === meId), a = after.players.find((p) => p.id === meId);
   if (a && b && JSON.stringify([a.xp, a.tools, a.state]) !== JSON.stringify([b.xp, b.tools, b.state])) {
-    // a plain overwrite, so safe to retry on a flaky phone connection (unlike add_res)
-    for (let tries = 0; ; tries++) {
-      const r = await sb.from('members').update({ xp: a.xp, tools: a.tools, state: a.state }).eq('town_code', code).eq('user_id', meId);
-      if (!r.error) break;
-      if (tries >= 3) throw new Error(r.error.message);
-      await new Promise((ok) => setTimeout(ok, 1000 * 2 ** tries));
-    }
+    // a plain overwrite, so safe to retry on a flaky phone connection
+    check(await retry(() => sb.from('members').update({ xp: a.xp, tools: a.tools, state: a.state }).eq('town_code', code).eq('user_id', meId)));
     for (const s of SKILLS) {
       const l0 = levelFromXp(b.xp[s]), l1 = levelFromXp(a.xp[s]);
       if (l1 > l0) await log(code, `${a.name} reached ${SKILL_ICON[s]} ${s} level ${l1} 🎉`);
