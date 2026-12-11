@@ -9,6 +9,7 @@ import {
   levelFromXp, maxCrafts, maxLevel, mineDepth, normalizePlayer, stats, CRAFT_RUN, SKILL_BUILDING, TOOL_SKILLS, SLOTS, CRAFTS, BAG_SLOTS, inv, item, fits, forageLeft, soilGrade, terrainAt, tileView, toolCost,
   upgradeCost, workSlots, postOf, goals, POST_RATES, dailyVein, PROJECTS, PROJECT_IDS, isDone, isResource, projectOf,
   type BuildingId, type Delta, type Player, type RunResult, type SeedId, type Skill, type Town,
+  hitRaid,
 } from '../shared/game.ts';
 import { cacheSize, diveSamples } from './mineBot.ts';
 
@@ -223,7 +224,7 @@ function playOnce(pid: string, skill: Skill, now: number): number {
   } else return 0;
   const mm = stats(town, pid, now)[`xp.${skill}`];
   if (r.items) r = { ...r, items: Object.fromEntries(Object.entries(r.items).filter(([id, n]) => fits(inv(me(pid)).bag, { [id]: n }, BAG_SLOTS))) };
-  if (!tryDo(() => actions.applyRun(town, pid, skill, r, mm))) return 0;
+  if (!tryDo(() => hitRaid(actions.applyRun(town, pid, skill, r, mm), pid, skill === 'mining' ? Math.floor(r.xp * mm) : 0, now))) return 0;
   (playedBy[pid] ??= {})[skill] = ((playedBy[pid][skill] ?? 0) + ms);
   return ms;
 }
