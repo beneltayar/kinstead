@@ -29,10 +29,11 @@ export function goals(t: Town, me: Player, now: number): Goal[] {
     const cost = upgradeCost('townhall', th.level);
     const parts = Object.entries(cost) as [Resource, number][];
     const pct = parts.reduce((a, [r, n]) => a + Math.min(1, t.resources[r] / n), 0) / parts.length;
-    const short = parts.filter(([r, n]) => t.resources[r] < n).map(([r, n]) => `${n - Math.floor(t.resources[r])}${RES_ICON[r]}`).join(' ');
+    const missing = parts.filter(([r, n]) => t.resources[r] < n).sort((a, b) => t.resources[a[0]] / a[1] - t.resources[b[0]] / b[1]);
+    const short = missing.slice(0, 3).map(([r, n]) => `${n - Math.floor(t.resources[r])}${RES_ICON[r]}`).join(' ') + (missing.length > 3 ? ` +${missing.length - 3} more` : '');
     const unlocks = Object.values(BUILDING_DEFS).filter((d) => d.requires === th.level + 1).map((d) => d.name).join(', ');
     // point at the building that makes what the town is shortest of (if it's built)
-    const [worst] = parts.filter(([r, n]) => t.resources[r] < n).sort((a, b) => t.resources[a[0]] / a[1] - t.resources[b[0]] / b[1])[0] ?? [];
+    const [worst] = missing[0] ?? [];
     const maker = worst && PRODUCER[worst] && effLevel(t.buildings[PRODUCER[worst]], now) > 0 ? PRODUCER[worst] : undefined;
     out.push({
       icon: '🏛️', kind: 'today', pct, open: maker ?? 'townhall',
