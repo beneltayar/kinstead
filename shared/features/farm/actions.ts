@@ -15,6 +15,8 @@ import {
 import { settle, soilGrade, tileView } from './weather.ts';
 
 type Growing = Extract<TileState, { s: 'growing' }>;
+/** Yield bonus for a crop that never went dry and was harvested on time. */
+export const PERFECT_BONUS = 1.25;
 
 export function harvestResult(seed: SeedId, grade: number, farmingLevel: number, yieldMult: number): RunResult {
   const def = SEEDS[seed];
@@ -99,7 +101,9 @@ export const farmActions = {
     const v = tileView(tile.state, now, idx, t.code);
     if (v.s !== 'growing' || !v.ripe) throw new Error('Not ripe yet');
     const st = stats(t, me.id, now);
-    const r = harvestResult(v.seed, soilGrade(v), levelFromXp(me.xp.farming), st['yield.farming']);
+    // perfect crop: never went dry and picked promptly (total time within 15% of the grow time)
+    const perfect = !v.fert && now - v.planted <= v.need * 1.15;
+    const r = harvestResult(v.seed, soilGrade(v), levelFromXp(me.xp.farming), st['yield.farming'] * (perfect ? PERFECT_BONUS : 1));
     addDelta(t.resources, r.gain);
     r.xp = Math.floor(r.xp * st['xp.farming']);
     const p = t.players.find((x) => x.id === me.id)!;
@@ -112,6 +116,6 @@ export const farmActions = {
     }
     tile.state = { s: 'tilled', g: soilGrade(v), w: tile.state.w, spr: tile.state.spr };
     tile.rev++;
-    return { town: t, tile, result: r };
+    return { town: t, tile, result: r, perfect };
   },
 };

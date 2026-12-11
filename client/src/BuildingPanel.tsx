@@ -1,6 +1,6 @@
 // Inside a building: composes the cards for that building and its skill.
 import { useState } from 'react';
-import { BUILDING_DEFS, actions, effLevel, fmtDelta, stats, type BuildingId, type RunResult, type Skill } from '../../shared/game.ts';
+import { BUILDING_DEFS, actions, bestRun, effLevel, fmtDelta, stats, type BuildingId, type RunResult, type Skill } from '../../shared/game.ts';
 import type { Ctx } from './App.tsx';
 import { FarmView } from './minigames/FarmView.tsx';
 import { ConstructionCard, IdleCard, UnlocksCard } from './features/town/ConstructionCard.tsx';
@@ -24,9 +24,12 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
     play(null);
     if (r.xp <= 0 && !Object.keys(r.gain).length) return;
     const mm = stats(town, me.id, Date.now())[`xp.${s}`];
+    const best = bestRun(me, s);
+    const record = best > 0 && r.xp > best;
     act(
       (t) => actions.applyRun(t, me.id, s, r, mm),
-      `${fmtDelta(r.gain, '+')} · +${Math.floor(r.xp * mm)} xp${mm > 1 ? ` (mentor ×${mm})` : ''}`,
+      `${record ? '🏆 New personal best! ' : ''}${fmtDelta(r.gain, '+')} · +${Math.floor(r.xp * mm)} xp${mm > 1 ? ` (×${mm.toFixed(1)})` : ''}`,
+      record ? `🏆 ${me.name} set a new ${s} record: ${r.xp} (was ${best})` : undefined,
     );
   };
 

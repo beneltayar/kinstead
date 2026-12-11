@@ -21,6 +21,9 @@ const COLORS: Record<Tile, [string, string]> = {
   [Tile.Chest]: ['#7d7a78', '#c8902f'],
 };
 
+/** Rock gets darker and stranger every 15m — you can see how deep you are. */
+const LAYERS = ['#7d7a78', '#6d6f7d', '#5f5a75', '#4f4566', '#3f3550'];
+
 type Dir = [number, number];
 const KEY_DIRS: Record<string, Dir> = { arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0], arrowdown: [0, 1], s: [0, 1], arrowup: [0, -1], w: [0, -1] };
 
@@ -106,7 +109,8 @@ export function MineGame({ onDone, ...params }: Props) {
       for (let y = y0; y < y1; y++) for (let x = 0; x < W; x++) {
         const t = r.grid[y][x];
         if (y < SURFACE && t === Tile.Air) continue;
-        const [base, spot] = COLORS[t];
+        let [base, spot] = COLORS[t];
+        if (t === Tile.Stone || t === Tile.Ore || t === Tile.Hard) base = LAYERS[Math.min(LAYERS.length - 1, Math.floor((y - SURFACE) / 15))] ?? base;
         ctx.fillStyle = base; ctx.fillRect(x * T, y * T, T, T);
         if (t === Tile.Air) continue;
         for (let i = 0; i < (t === Tile.Ore || t === Tile.Gem ? 5 : 4); i++) {

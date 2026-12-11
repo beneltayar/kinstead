@@ -1,7 +1,7 @@
 // Per-skill cards: level + mentoring + play buttons, personal tool, perks.
 import {
   ONE_SHOT_PERKS, PERKS, PERK_DEFS, RECIPES, RES_ICON, SKILL_ICON, TIERS, TOOL_NAMES, TOOL_SKILLS, inv, item, actions,
-  bestMentor, fmtDelta, levelFromXp, maxCrafts, perkEffect, perkLevel, perkNextAt, perkUnlockLevel, stats, toolCost,
+  bestMentor, bestRun, fmtDelta, levelFromXp, maxCrafts, perkEffect, perkLevel, perkNextAt, perkUnlockLevel, stats, toolCost,
   xpForLevel, type Skill,
 } from '../../../../shared/game.ts';
 import type { Ctx } from '../../App.tsx';
@@ -32,6 +32,7 @@ export function SkillCard({ ctx, skill, onPlay }: { ctx: Ctx; skill: Skill; onPl
           ))}
         </div>
       )}
+      {bestRun(me, skill) > 0 && <p className="muted">🏆 Your best run: {bestRun(me, skill)} — beat it!</p>}
       {recipe && <p className="muted">Recipe: {fmtDelta(recipe.input)} → {fmtDelta(recipe.output)} · you can make {canMake}</p>}
     </Card>
   );

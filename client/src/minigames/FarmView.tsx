@@ -39,9 +39,9 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
     } else if (v.s === 'tilled') {
       act((t) => actions.plant(t, meIn(t), idx, seed, at).town);
     } else if (v.s === 'growing' && v.ripe) {
-      const r = actions.harvest(town, me, idx, at).result;
+      const h = actions.harvest(town, me, idx, at);
       act((t) => actions.harvest(t, meIn(t), idx, at).town,
-        `${fmtDelta(r.gain, '+')} · +${r.xp} xp`);
+        `${h.perfect ? '🌟 Perfect crop! ' : ''}${fmtDelta(h.result.gain, '+')} · +${h.result.xp} xp${h.result.items ? ' · 🌱 seed saved' : ''}`);
     } else if (v.s === 'growing' && !fert && !v.wet) {
       water(idx);
     } else if (v.s === 'growing' && fert) {
