@@ -142,3 +142,13 @@ button:disabled, button.secondary:disabled, .seed:disabled, .seed.on:disabled {
 .card-title { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; border-bottom: 1px solid #ecdfcc; padding-bottom: 0.45rem; margin-bottom: 0.25rem; }
 .card-title h3 { margin: 0; font-size: 0.82rem; letter-spacing: 0.06em; text-transform: uppercase; color: #8a5a35; }
 .card-title h3 small { text-transform: none; letter-spacing: 0; font-size: 0.8rem; }
+
+/* Items */
+.item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.5rem; }
+.item { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.5rem; background: #f8f0e3; border-radius: 10px; }
+.item.empty { opacity: 0.55; }
+.item .icon { font-size: 1.5rem; }
+.item small { color: #8a7a68; }
+.item-actions { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+button.small { padding: 0.25rem 0.55rem; font-size: 0.8rem; }
+.forage { cursor: pointer; }

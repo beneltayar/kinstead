@@ -6,6 +6,8 @@ import { FarmView } from './minigames/FarmView.tsx';
 import { ConstructionCard, IdleCard, UnlocksCard } from './features/town/ConstructionCard.tsx';
 import { PerksCard, SkillCard, ToolCard } from './features/skills/SkillCards.tsx';
 import { PlayScreen } from './features/skills/PlayScreen.tsx';
+import { StorageCard, WorkbenchCard } from './features/items/TownHallCards.tsx';
+import { MarketCards } from './features/items/MarketCards.tsx';
 
 interface Props { ctx: Ctx; id: BuildingId; onClose: () => void; setFullscreen: (f: boolean) => void }
 
@@ -38,7 +40,8 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
       </div>
       <p className="muted">{def.blurb}</p>
       <ConstructionCard ctx={ctx} id={id} />
-      {id === 'townhall' && <UnlocksCard ctx={ctx} />}
+      {id === 'townhall' && lvl > 0 && <><StorageCard ctx={ctx} /><WorkbenchCard ctx={ctx} /><UnlocksCard ctx={ctx} /></>}
+      {id === 'market' && lvl > 0 && <MarketCards ctx={ctx} />}
       {id === 'mine' && lvl > 0 && <IdleCard ctx={ctx} id={id} />}
       {skill && lvl > 0 && (
         <>

@@ -1,12 +1,14 @@
 // Stats engine: every gameplay number a player has comes from here.
 // Sources (tools, perks, skill levels, mentoring, later equipment and boosts) contribute modifiers;
 // game code reads stats(), never the sources. To add a new source, add a provider.
-import { SKILLS, bestMentor, levelFromXp, toolBonus, type Skill } from './skills.ts';
+import { SKILLS, TOOL_SKILLS, bestMentor, levelFromXp, toolBonus, type Skill } from './skills.ts';
+import { item } from '../features/items/defs.ts';
+import { inv } from '../features/items/inventory.ts';
 import type { Player, Town } from './town.ts';
 import { PERKS, PERK_DEFS, perkLevel, type PerkId } from './perks.ts';
 
 type SkillStat = `yield.${Skill}` | `xp.${Skill}`;
-export type StatId = 'swingMs' | 'moveMs' | 'pickPower' | 'maxEnergy' | 'wateringMs' | SkillStat;
+export type StatId = 'swingMs' | 'moveMs' | 'pickPower' | 'maxEnergy' | 'wateringMs' | 'hoe' | SkillStat;
 
 interface StatDef { base: number; min?: number; max?: number; round?: boolean }
 export const STAT_DEFS: Record<StatId, StatDef> = {
@@ -15,6 +17,7 @@ export const STAT_DEFS: Record<StatId, StatDef> = {
   pickPower: { base: 0.5 },
   maxEnergy: { base: 100 },
   wateringMs: { base: 60_000, max: 3_600_000, round: true },
+  hoe: { base: 0 },
   ...(Object.fromEntries(SKILLS.flatMap((s) => [[`yield.${s}`, { base: 1 }], [`xp.${s}`, { base: 1 }]])) as Record<SkillStat, StatDef>),
 };
 
@@ -22,10 +25,12 @@ export const STAT_DEFS: Record<StatId, StatDef> = {
 export interface Modifier { stat: StatId; add?: number; mult?: number; source: string }
 export type StatProvider = (ctx: { town: Town; player: Player; now: number }) => Modifier[];
 
-const tools: StatProvider = ({ player }) => [
-  { stat: 'pickPower', add: 0.5 * player.tools.mining, source: 'Pickaxe' },
-  ...SKILLS.map((s): Modifier => ({ stat: `yield.${s}`, mult: toolBonus(player.tools[s]), source: 'Tool' })),
-];
+const tools: StatProvider = ({ player }) =>
+  TOOL_SKILLS.map((s): Modifier => ({ stat: `yield.${s}`, mult: toolBonus(player.tools[s]), source: 'Tool' }));
+const equipment: StatProvider = ({ player }) =>
+  Object.values(inv(player).equip).flatMap((id) => (item(id!).mods ?? []).map((m) => ({ ...m, source: item(id!).name })));
+const boosts: StatProvider = ({ player, now }) =>
+  inv(player).boosts.filter((b) => b.until > now).flatMap((b) => (item(b.id).use?.boost?.mods ?? []).map((m) => ({ ...m, source: item(b.id).name })));
 const perks: StatProvider = ({ player }) => PERKS.flatMap((k): Modifier[] => {
   const d = PERK_DEFS[k];
   return d.stat && d.mult ? [{ stat: d.stat, mult: d.mult ** perkLevel(k, player), source: d.name }] : [];
@@ -37,7 +42,7 @@ const mentoring: StatProvider = ({ town, player }) =>
   SKILLS.map((s): Modifier => ({ stat: `xp.${s}`, mult: bestMentor(town, player.id, s).mult, source: 'Mentor' }));
 
 /** Registered sources. Equipment, boosts etc. add their provider here. */
-export const STAT_PROVIDERS: StatProvider[] = [tools, perks, skillLevels, mentoring];
+export const STAT_PROVIDERS: StatProvider[] = [tools, equipment, boosts, perks, skillLevels, mentoring];
 
 export type Stats = Record<StatId, number>;
 

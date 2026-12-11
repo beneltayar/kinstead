@@ -88,3 +88,38 @@ describe('xp curve', () => {
     }
   });
 });
+
+import { inv, BAG_SLOTS } from '../game.ts';
+describe('items', () => {
+  const withItems = (bag: Record<string, number>, wages = 100) => {
+    const t = makeTown();
+    t.players[0].state = { inv: { bag, equip: {}, wages, boosts: [] } };
+    return t;
+  };
+  it('craft + equip a pickaxe changes stats and costs wages', () => {
+    let t = actions.craft(withItems({ wood: 2 }), 'a', 'pickaxe:1', T0);
+    expect(inv(t.players[0]).wages).toBe(90);
+    t = actions.equip(t, 'a', 'pickaxe:1');
+    expect(stats(t, 'a', T0).pickPower).toBe(1);
+  });
+  it('full bag refuses pickups', () => {
+    const full = Object.fromEntries(Array.from({ length: BAG_SLOTS }, (_, i) => [`x${i}`, 1]));
+    expect(() => actions.take({ ...withItems(full), storage: { items: { wood: 1 }, rev: 0 } }, 'a', 'wood', 1)).toThrow(/full/);
+  });
+  it('planting uses seeds from the bag, then the town storage', () => {
+    const t0 = makeTown({ storage: { items: { 'seed:wheat': 1 }, rev: 0 } });
+    t0.farm[4].state = { s: 'tilled', g: 1 };
+    const t1 = actions.plant(t0, t0.players[0], 4, 'wheat', T0).town;
+    expect(t1.storage!.items['seed:wheat']).toBeUndefined();
+    t1.farm[5].state = { s: 'tilled', g: 1 };
+    expect(() => actions.plant(t1, t1.players[0], 5, 'wheat', T0)).toThrow(/seeds/);
+  });
+  it('wages are earned from runs; gear is bought with wages, seeds with town coins', () => {
+    const t = actions.applyRun(makeTown(), 'a', 'mining', { gain: {}, cost: {}, xp: 50 }, 1);
+    expect(inv(t.players[0]).wages).toBe(10);
+    const m = makeTown(); m.buildings.market.level = 1; m.resources.coins = 10;
+    const b = actions.buy(m, 'a', 'seed:wheat', 2, T0);
+    expect(b.resources.coins).toBe(4);
+    expect(b.storage!.items['seed:wheat']).toBe(2);
+  });
+});

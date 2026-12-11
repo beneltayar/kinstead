@@ -1,11 +1,11 @@
 // Per-skill cards: level + mentoring + play buttons, personal tool, perks.
 import {
-  ONE_SHOT_PERKS, PERKS, PERK_DEFS, RECIPES, RES_ICON, SKILL_ICON, TIERS, TOOL_CURRENCIES, TOOL_NAMES, actions,
+  ONE_SHOT_PERKS, PERKS, PERK_DEFS, RECIPES, RES_ICON, SKILL_ICON, TIERS, TOOL_NAMES, TOOL_SKILLS, inv, item, actions,
   bestMentor, fmtDelta, levelFromXp, maxCrafts, perkEffect, perkLevel, perkNextAt, perkUnlockLevel, stats, toolCost,
   xpForLevel, type Skill,
 } from '../../../../shared/game.ts';
 import type { Ctx } from '../../App.tsx';
-import { Card, CostButton, ProgressBar } from '../../ui/kit.tsx';
+import { Card, ProgressBar } from '../../ui/kit.tsx';
 
 const pctBetween = (v: number, lo: number, hi: number) => ((v - lo) / (hi - lo)) * 100;
 
@@ -39,6 +39,17 @@ export function SkillCard({ ctx, skill, onPlay }: { ctx: Ctx; skill: Skill; onPl
 
 export function ToolCard({ ctx, skill }: { ctx: Ctx; skill: Skill }) {
   const { town, me, now, act } = ctx;
+  const i = inv(me);
+  const gearSlot = skill === 'mining' ? 'pickaxe' : skill === 'farming' ? 'hoe' : null;
+  if (gearSlot) {
+    const id = i.equip[gearSlot];
+    return (
+      <Card title={`🎒 Your ${gearSlot}`} sub="equipment — craft better ones at the Town Hall workbench">
+        <p>{id ? <>{item(id).icon} <b>{item(id).name}</b> — {item(id).blurb}</> : <>No {gearSlot} yet: bare hands. Craft one from 🪵 wood at the Town Hall.</>}</p>
+      </Card>
+    );
+  }
+  if (!TOOL_SKILLS.includes(skill)) return null;
   const tool = me.tools[skill];
   const cost = toolCost(skill, tool);
   const y = stats(town, me.id, now)[`yield.${skill}`];
@@ -48,10 +59,10 @@ export function ToolCard({ ctx, skill }: { ctx: Ctx; skill: Skill }) {
     `${me.name} upgraded their ${TOOL_NAMES[skill]} to lv ${tool + 1}`,
   );
   return (
-    <Card title={`🎒 Your ${TOOL_NAMES[skill]}`} sub={`personal · paid with ${TOOL_CURRENCIES[skill].map((r) => RES_ICON[r]).join(' ')} from other trades`}>
-      <CostButton secondary cost={cost} have={town.resources} onClick={upgrade}>
-        lv {tool} (×{y.toFixed(1)} yield{skill === 'mining' ? ', more power' : skill === 'farming' ? ', faster clearing' : ''}) → upgrade
-      </CostButton>
+    <Card title={`🎒 Your ${TOOL_NAMES[skill]}`} sub="personal · paid with your 💰 wages">
+      <button className="secondary" disabled={i.wages < cost} onClick={upgrade}>
+        lv {tool} (×{y.toFixed(2)} yield) → upgrade · 💰 {cost}
+      </button>
     </Card>
   );
 }

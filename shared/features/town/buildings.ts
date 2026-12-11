@@ -3,7 +3,7 @@ import { addDelta, sumDelta, type Delta, type Resource } from '../../core/resour
 import type { Skill } from '../../core/skills.ts';
 import { clone, pay, type Town } from '../../core/town.ts';
 
-export const BUILDINGS = ['townhall', 'mine', 'farm', 'smelter', 'mill', 'forge', 'kitchen'] as const;
+export const BUILDINGS = ['townhall', 'mine', 'farm', 'smelter', 'mill', 'market', 'forge', 'kitchen'] as const;
 export type BuildingId = (typeof BUILDINGS)[number];
 
 export interface BuildingDef {
@@ -21,6 +21,7 @@ export const BUILDING_DEFS: Record<BuildingId, BuildingDef> = {
   farm: { name: 'Farm', skill: 'farming', requires: 1, baseCost: { stone: 20, wheat: 25 }, color: '#d9b44a', blurb: 'One shared field. Till, plant, wait, harvest.' },
   smelter: { name: 'Smelter', skill: 'smelting', requires: 2, baseCost: { stone: 60, ore: 30 }, color: '#b5523b', blurb: 'Smelt ore into metal bars.' },
   mill: { name: 'Mill', skill: 'grinding', requires: 2, baseCost: { stone: 40, wheat: 50 }, color: '#e6d3a3', blurb: 'Grind wheat into flour.' },
+  market: { name: 'Market', requires: 2, baseCost: { stone: 50, wheat: 40, ore: 20 }, color: '#c7a24a', blurb: 'Sell goods for town coins; buy seeds (🪙) and supplies (💰 wages).' },
   forge: { name: 'Forge', skill: 'blacksmithing', requires: 3, baseCost: { stone: 80, bars: 25 }, color: '#5a5f6b', blurb: 'Hammer bars into gear.' },
   kitchen: { name: 'Kitchen', skill: 'cooking', requires: 3, baseCost: { stone: 50, flour: 25, wheat: 30 }, color: '#d98a6c', blurb: 'Cook flour and wheat into meals.' },
 };
@@ -37,6 +38,8 @@ export function upgradeCost(id: BuildingId, currentLevel: number): Delta {
   const m = 2.7 ** currentLevel * (id === 'townhall' ? 1.6 ** currentLevel : 1);
   const out: Delta = {};
   for (const [r, v] of Object.entries(BUILDING_DEFS[id].baseCost)) out[r as Resource] = Math.round(v! * m);
+  // Town coins (from the Market) for upgrades past level 1: the shared currency's big sink.
+  if (currentLevel >= 2 && id !== 'market') out.coins = Math.round(100 * 2.7 ** (currentLevel - 2));
   // Later levels need refined goods, so the whole chain matters.
   if (currentLevel >= 2) out.bars = (out.bars ?? 0) + Math.round(15 * 2.5 ** (currentLevel - 2));
   if (currentLevel >= 3) out.gear = (out.gear ?? 0) + Math.round(10 * 2.5 ** (currentLevel - 3));

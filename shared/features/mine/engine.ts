@@ -4,6 +4,7 @@
 import {
   TIERS, ENERGY_PER_SECOND, ENERGY_PER_STEP, ENERGY_PER_SWING, depthDrain, type Delta, type RunResult, type Stats,
 } from '../../game.ts';
+import { CHEST_LOOT, item, pickLoot } from '../items/defs.ts';
 
 export const MINE_W = 14;
 export const MINE_H = 90;
@@ -12,8 +13,8 @@ export const STATION_X = Math.floor(MINE_W / 2) - 3; // deposit cart on the surf
 export const START_X = Math.floor(MINE_W / 2);
 const FALL_MS = 80;
 
-export enum Tile { Air, Dirt, Stone, Ore, Gem, Wall, Hard }
-export const HP: Record<Tile, number> = { [Tile.Air]: 0, [Tile.Dirt]: 1, [Tile.Stone]: 2, [Tile.Ore]: 3, [Tile.Gem]: 5, [Tile.Wall]: Infinity, [Tile.Hard]: 4 };
+export enum Tile { Air, Dirt, Stone, Ore, Gem, Wall, Hard, Chest }
+export const HP: Record<Tile, number> = { [Tile.Air]: 0, [Tile.Dirt]: 1, [Tile.Stone]: 2, [Tile.Ore]: 3, [Tile.Gem]: 5, [Tile.Wall]: Infinity, [Tile.Hard]: 4, [Tile.Chest]: 2 };
 export const LOOT: Partial<Record<Tile, keyof Delta>> = { [Tile.Stone]: 'stone', [Tile.Hard]: 'stone', [Tile.Ore]: 'ore', [Tile.Gem]: 'gems' };
 
 export function rand(x: number, y: number, s = 0) {
@@ -34,6 +35,7 @@ export function generate(tier: number, seed: number, maxDepth: number): Tile[][]
       else if (x === 0 || x === MINE_W - 1 || y >= floor) t = Tile.Wall;
       else if (y - SURFACE < 3 && tier === 0) t = Tile.Dirt;
       else if (d > 10 && rand(x >> 1, y >> 1, seed + 9) < 0.07) t = Tile.Air; // caves
+      else if (d > 6 && rand(x, y, seed + 21) < 0.004 + d * 0.0001) t = Tile.Chest;
       else if (d > 18 && r < 0.006 + d * 0.0004) t = Tile.Gem;
       else if (r < Math.min(0.32, 0.07 + d * 0.004) + (rand(x, y, seed + 3) < 0.3 ? 0.08 : 0)) t = Tile.Ore;
       else if (d > 25 && r > 0.75) t = Tile.Hard;
@@ -52,6 +54,9 @@ export interface MineParams {
   /** The player's stats that matter underground (from stats()). */
   stats: Pick<Stats, 'swingMs' | 'moveMs' | 'pickPower' | 'maxEnergy' | 'yield.mining'>;
   seed?: number;
+  /** Free bag slots (chests can't be picked up when full) and snacks you brought. */
+  bagFree?: number;
+  snacks?: number;
 }
 
 export interface MineRun {
@@ -66,6 +71,7 @@ export interface MineRun {
   energy: number; maxEnergy: number;
   lastT: number;
   carried: Record<string, number>; carriedXp: number; // backpack: lost if you pass out
+  carriedItems: Record<string, number>; bankedItems: Record<string, number>; snacksEaten: number;
   banked: Record<string, number>; bankedXp: number; // deposited at the cart: safe
   over: boolean; failed: boolean; lost: Record<string, number>;
   startedAt: number;
@@ -81,7 +87,7 @@ export function createRun(p: MineParams, now: number): MineRun {
     swingMs: p.stats.swingMs, moveMs: p.stats.moveMs,
     nextSwing: 0, nextMove: 0, nextFall: 0,
     energy: maxEnergy, maxEnergy, lastT: now,
-    carried: {}, carriedXp: 0, banked: {}, bankedXp: 0,
+    carried: {}, carriedXp: 0, banked: {}, bankedXp: 0, carriedItems: {}, bankedItems: {}, snacksEaten: 0,
     over: false, failed: false, lost: {},
     startedAt: now,
   };
@@ -91,7 +97,7 @@ export const depthOf = (r: MineRun) => Math.max(0, r.py - SURFACE + 1);
 export const isSolid = (r: MineRun, x: number, y: number) => r.grid[y]?.[x] !== Tile.Air;
 const spend = (r: MineRun, base: number) => { r.energy -= base * depthDrain(depthOf(r)); };
 
-export type ActResult = null | { kind: 'move' } | { kind: 'swing'; broke?: { x: number; y: number; tile: Tile } };
+export type ActResult = null | { kind: 'move' } | { kind: 'swing'; broke?: { x: number; y: number; tile: Tile }; found?: string; bagFull?: boolean };
 
 /** Step or swing toward (dx, dy) if that action's cooldown is ready. */
 export function act(r: MineRun, dx: number, dy: number, now: number): ActResult {
@@ -122,6 +128,13 @@ export function act(r: MineRun, dx: number, dy: number, now: number): ActResult 
   const loot = LOOT[t];
   if (loot) r.carried[loot] = (r.carried[loot] ?? 0) + 1;
   r.carriedXp += HP[t];
+  if (t === Tile.Chest) {
+    const n = Object.values(r.carriedItems).length + Object.values(r.bankedItems).length;
+    if (n >= (r.p.bagFree ?? 0)) return { kind: 'swing', broke: { x: tx, y: ty, tile: t }, bagFull: true };
+    const id = pickLoot(CHEST_LOOT, rand(tx, ty, (r.p.seed ?? 0) + 99));
+    r.carriedItems[id] = (r.carriedItems[id] ?? 0) + 1;
+    return { kind: 'swing', broke: { x: tx, y: ty, tile: t }, found: id };
+  }
   return { kind: 'swing', broke: { x: tx, y: ty, tile: t } };
 }
 
@@ -135,15 +148,16 @@ export function tick(r: MineRun, now: number): { deposited?: boolean; failed?: b
     r.nextFall = now + FALL_MS;
   }
   let deposited = false;
-  if (r.py === SURFACE - 1 && Math.abs(r.px - STATION_X) <= 1 && (Object.keys(r.carried).length || r.carriedXp)) {
+  if (r.py === SURFACE - 1 && Math.abs(r.px - STATION_X) <= 1 && (Object.keys(r.carried).length || r.carriedXp || Object.keys(r.carriedItems).length)) {
     for (const [k, v] of Object.entries(r.carried)) r.banked[k] = (r.banked[k] ?? 0) + v;
     r.bankedXp += r.carriedXp;
-    r.carried = {}; r.carriedXp = 0;
+    for (const [k, v] of Object.entries(r.carriedItems)) r.bankedItems[k] = (r.bankedItems[k] ?? 0) + v;
+    r.carried = {}; r.carriedXp = 0; r.carriedItems = {};
     deposited = true;
   }
   if (r.energy <= 0) {
     r.energy = 0; r.over = true; r.failed = true;
-    r.lost = r.carried; r.carried = {}; r.carriedXp = 0;
+    r.lost = r.carried; r.carried = {}; r.carriedXp = 0; r.carriedItems = {};
     return { deposited, failed: true };
   }
   return { deposited };
@@ -155,5 +169,16 @@ export function runValue(r: MineRun, raw: Record<string, number>): Delta {
   return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Math.floor(v * mult)]));
 }
 export function runResult(r: MineRun): RunResult {
-  return { gain: runValue(r, r.banked), cost: {}, xp: Math.floor(r.bankedXp * TIERS[r.p.tier].xpMult) };
+  return {
+    gain: runValue(r, r.banked), cost: {}, xp: Math.floor(r.bankedXp * TIERS[r.p.tier].xpMult),
+    items: r.bankedItems, used: r.snacksEaten ? { snack: r.snacksEaten } : undefined,
+  };
+}
+
+/** Eat a snack you brought: restores energy. */
+export function eatSnack(r: MineRun): boolean {
+  if (r.over || r.snacksEaten >= (r.p.snacks ?? 0)) return false;
+  r.snacksEaten++;
+  r.energy = Math.min(r.maxEnergy, r.energy + (item('snack').use?.energy ?? 0));
+  return true;
 }

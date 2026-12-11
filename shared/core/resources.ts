@@ -1,13 +1,13 @@
 // Resources and resource deltas (costs, gains).
 // ---------- Resources ----------
 
-export const RESOURCES = ['stone', 'ore', 'gems', 'wheat', 'bars', 'flour', 'gear', 'meals'] as const;
+export const RESOURCES = ['coins', 'stone', 'ore', 'gems', 'wheat', 'bars', 'flour', 'gear', 'meals'] as const;
 export type Resource = (typeof RESOURCES)[number];
 export type Resources = Record<Resource, number>;
 export type Delta = Partial<Resources>;
 
 export const RES_ICON: Record<Resource, string> = {
-  stone: '🪨', ore: '🟠', gems: '💎', wheat: '🌾', bars: '🧱', flour: '🥣', gear: '⚙️', meals: '🍲',
+  coins: '🪙', stone: '🪨', ore: '🟠', gems: '💎', wheat: '🌾', bars: '🧱', flour: '🥣', gear: '⚙️', meals: '🍲',
 };
 
 export const emptyResources = (): Resources =>

@@ -6,7 +6,7 @@
 import {
   BUILDINGS, BUILDING_DEFS, FARM_TILES, RECIPES, SEEDS, SKILLS, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN, TIERS,
   actions, bestMentor, canAfford, craftResult, effLevel, emptyResources, farmSize, fmtDelta, isBuilding, isUnlocked,
-  levelFromXp, maxCrafts, maxLevel, mineDepth, normalizePlayer, stats, CRAFT_RUN, soilGrade, terrainAt, tileView, toolCost,
+  levelFromXp, maxCrafts, maxLevel, mineDepth, normalizePlayer, stats, CRAFT_RUN, SKILL_BUILDING, TOOL_SKILLS, SLOTS, CRAFTS, BAG_SLOTS, inv, item, fits, forageLeft, soilGrade, terrainAt, tileView, toolCost,
   upgradeCost, workSlots,
   type BuildingId, type Delta, type Player, type RunResult, type SeedId, type Skill, type Town,
 } from '../shared/game.ts';
@@ -54,7 +54,7 @@ function newSimTown(): Town {
     name: 'Simtown',
     createdAt: T0,
     resources: emptyResources(),
-    buildings: { townhall: b(1), mine: b(1), farm: b(1), smelter: b(0), mill: b(0), forge: b(0), kitchen: b(0) },
+    buildings: { townhall: b(1), mine: b(1), farm: b(1), smelter: b(0), mill: b(0), market: b(0), forge: b(0), kitchen: b(0) },
     farm: Array.from({ length: FARM_TILES }, (_, idx) => ({ idx, state: { s: 'wild' as const }, rev: 0 })),
     players: NAMES.slice(0, N_PLAYERS).map((n) => normalizePlayer(n, n, {}, {})),
     feed: [],
@@ -119,12 +119,11 @@ function farmChores(pid: string, now: number) {
     const p = me(pid);
     const lvl = levelFromXp(p.xp.farming);
     if (v.s === 'tilled') {
-      // best seed this soil, level and wallet allow
-      const seed = (Object.keys(SEEDS) as SeedId[]).reverse().find((s) =>
-        SEEDS[s].minLevel <= lvl && SEEDS[s].minSoil <= soilGrade(v) && canAfford(town.resources, SEEDS[s].cost));
-      if (seed) tryDo(() => actions.plant(town, p, idx, seed, now).town);
+      // best seed this soil and level allow, that we have seeds for
+      for (const s of (Object.keys(SEEDS) as SeedId[]).reverse())
+        if (SEEDS[s].minLevel <= lvl && SEEDS[s].minSoil <= soilGrade(v) && tryDo(() => actions.plant(town, p, idx, s, now).town)) break;
     }
-    if (v.s === 'wild' && p.tools.farming >= TERRAIN[terrainAt(idx)].hoe) {
+    if (v.s === 'wild' && stats(town, pid, now).hoe >= TERRAIN[terrainAt(idx)].hoe) {
       const busy = town.farm.filter((f) => f.state.s === 'tilling' && f.state.by === pid && now < f.state.until).length;
       if (busy < workSlots(lvl)) tryDo(() => actions.till(town, p, idx, now).town);
     }
@@ -145,7 +144,30 @@ function shop(pid: string, now: number): boolean {
   if (newOnes.length) return tryDo(() => actions.startUpgrade(town, newOnes[0], now));
   if (buildable('townhall') && th.level < 5) return tryDo(() => actions.startUpgrade(town, 'townhall', now));
   for (const s of FOCUS[town.players.indexOf(p) % FOCUS.length])
-    if (canAfford(town.resources, toolCost(s, p.tools[s]))) return tryDo(() => actions.upgradeTool(town, pid, s));
+    if (TOOL_SKILLS.includes(s) && effLevel(town.buildings[SKILL_BUILDING[s]], now) > 0 && inv(p).wages >= toolCost(s, p.tools[s]) && tryDo(() => actions.upgradeTool(town, pid, s))) return true;
+  // gear: craft the next level of each slot (buying wood/fiber with wages if short), then equip it
+  for (const slot of SLOTS) {
+    const cur = inv(me(pid)).equip[slot];
+    const next = `${slot}:${cur ? item(cur).level! + 1 : 1}`;
+    const r = CRAFTS.find((c) => c.out === next);
+    if (!r) continue;
+    for (const [id, n] of Object.entries(r.items)) {
+      const short = n - (inv(me(pid)).bag[id] ?? 0);
+      if (short > 0 && (id === 'wood' || id === 'fiber')) tryDo(() => actions.buy(town, pid, id, short, now));
+    }
+    if (tryDo(() => actions.craft(town, pid, next, now))) { tryDo(() => actions.equip(town, pid, next)); return true; }
+  }
+  // market: keep some seeds in storage, sell surplus for coins
+  if (effLevel(town.buildings.market, now) >= 1) {
+    // sell only what the next Town Hall upgrade (x2 buffer) doesn't need
+    const need = upgradeCost('townhall', town.buildings.townhall.level);
+    for (const r of ['stone', 'ore', 'wheat', 'bars', 'flour', 'gear', 'meals'] as const) {
+      const keep = 2 * (need[r] ?? 0) + 100;
+      if (town.resources[r] > keep + 50) tryDo(() => actions.sell(town, r, town.resources[r] - keep, now));
+    }
+    for (const id of ['seed:golden', 'seed:barley', 'seed:wheat'])
+      if ((town.storage?.items[id] ?? 0) < 4 && tryDo(() => actions.buy(town, pid, id, 2, now))) return true;
+  }
   if (levelFromXp(p.xp.farming) >= SPRINKLER_LEVEL && canAfford(town.resources, SPRINKLER_COST)) {
     const size = farmSize(effLevel(town.buildings.farm, now));
     const idx = town.farm.findIndex((f) => f.idx < size && !f.state.spr && f.state.s === 'growing');
@@ -182,6 +204,7 @@ function playOnce(pid: string, skill: Skill, now: number): number {
     ms = (m.secs + 10) * 1000;
   } else return 0;
   const mm = stats(town, pid, now)[`xp.${skill}`];
+  if (r.items) r = { ...r, items: Object.fromEntries(Object.entries(r.items).filter(([id, n]) => fits(inv(me(pid)).bag, { [id]: n }, BAG_SLOTS))) };
   if (!tryDo(() => actions.applyRun(town, pid, skill, r, mm))) return 0;
   (playedBy[pid] ??= {})[skill] = ((playedBy[pid][skill] ?? 0) + ms);
   return ms;
@@ -191,6 +214,7 @@ function session(pid: string, start: number) {
   let now = start;
   const end = start + MINUTES * 60_000;
   town = actions.collect(town, now).town;
+  forageLeft(town, now).forEach((id, spot) => { if (id) tryDo(() => actions.forage(town, pid, spot, now)); });
   farmChores(pid, now);
   now += 30_000; // chores take a moment
   while (shop(pid, now)) { /* buy everything worthwhile */ }

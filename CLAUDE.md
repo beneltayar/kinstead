@@ -77,6 +77,13 @@ Costs as `Delta`, unlocks as `requires`. Prefer tuning a number in a table to ad
 - `client/src/api.ts` `persist()` — the only write path; actions never talk to Supabase.
 - `client/src/ui/kit.tsx` — Card, ProgressBar, CostButton.
 - `act(fn, toast?, feedLine?)` in `App.tsx` — how UI runs an action.
+- `shared/features/items/` — item catalog (data), bag/wages (`player.state.inv`), item actions.
+
+## Economy rules
+- Two currencies: 🪙 coins are the town's (a resource; from selling at the Market), 💰 wages are
+  personal (a fifth of the xp you earn, in `inv.wages`).
+- Anything that benefits only you (gear, crafting-skill tools, supplies) costs wages or your own
+  items — never shared resources. Town things (buildings, seeds, sprinklers) cost shared resources/coins.
 
 ## Still to do from the restructure
 - Move remaining feature UIs (`minigames/*`, `FarmView`) under `client/src/features/<name>/`.

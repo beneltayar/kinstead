@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session as AuthSession } from '@supabase/supabase-js';
-import { RESOURCES, RES_ICON, type BuildingId, type Player, type Town } from '../../shared/game.ts';
+import { RESOURCES, RES_ICON, type BuildingId, type Player, type Town, inv } from '../../shared/game.ts';
 import * as api from './api.ts';
 import { Card } from './ui/kit.tsx';
+import { BagPanel } from './features/items/BagPanel.tsx';
 import { TownMap } from './TownMap.tsx';
 import { BuildingPanel } from './BuildingPanel.tsx';
 
@@ -83,6 +84,7 @@ function TownView({ code, userId, onLeave }: { code: string; userId: string; onL
   const [fullscreen, setFullscreen] = useState(false);
   const [toast, setToast] = useState('');
   const [showFeed, setShowFeed] = useState(false);
+  const [showBag, setShowBag] = useState(false);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const inFlight = useRef(0);
 
@@ -136,13 +138,15 @@ function TownView({ code, userId, onLeave }: { code: string; userId: string; onL
             ))}
           </div>
           <span className="spacer" />
+          <button className="secondary small" title="Your bag and wages" onClick={() => { setOpen(null); setShowBag((b) => !b); }}>🎒 💰{inv(me).wages}</button>
           <button className="secondary small" onClick={() => setShowFeed((s) => !s)}>📜</button>
           <span className="code" title="Share this code to invite others">#{town.code}</span>
           <button className="link" onClick={onLeave}>Leave</button>
         </header>
       )}
 
-      {!open && <TownMap ctx={ctx} onOpen={setOpen} />}
+      {showBag && !open && <BagPanel ctx={ctx} onClose={() => setShowBag(false)} />}
+      {!open && !showBag && <TownMap ctx={ctx} onOpen={setOpen} />}
       {open && <BuildingPanel ctx={ctx} id={open} onClose={() => { setOpen(null); setFullscreen(false); }} setFullscreen={setFullscreen} />}
 
       {showFeed && !open && (

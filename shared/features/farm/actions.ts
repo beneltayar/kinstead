@@ -3,8 +3,12 @@ import { addDelta } from '../../core/resources.ts';
 import { levelFromXp, type RunResult } from '../../core/skills.ts';
 import { stats } from '../../core/stats.ts';
 import { clone, pay, type Player, type Town } from '../../core/town.ts';
+import { hash01 } from '../../core/rng.ts';
+import { seedItem } from '../items/defs.ts';
+import { STORAGE_SLOTS, fits, invMut, removeItems } from '../items/inventory.ts';
+import { earnWages, storageOf } from '../items/actions.ts';
 import {
-  FERTILIZER_COST, FERTILIZER_LEVEL, SEEDS, SOIL_NAMES, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN,
+  FERTILIZER_COST, FERTILIZER_LEVEL, SEED_RETURN, SEEDS, SOIL_NAMES, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN,
   terrainAt, tillMs, workSlots, type SeedId, type TileState,
 } from './defs.ts';
 import { settle, soilGrade, tileView } from './weather.ts';
@@ -26,11 +30,12 @@ export const farmActions = {
     const tile = t.farm[idx];
     if (tileView(tile.state, now, idx, t.code).s !== 'wild') throw new Error('Tile is not wild');
     const terrain = terrainAt(idx);
-    if (me.tools.farming < TERRAIN[terrain].hoe) throw new Error(`${TERRAIN[terrain].name} needs a level ${TERRAIN[terrain].hoe} hoe`);
+    const hoe = stats(t, me.id, now).hoe;
+    if (hoe < TERRAIN[terrain].hoe) throw new Error(`${TERRAIN[terrain].name} needs a level ${TERRAIN[terrain].hoe} hoe`);
     const lvl = levelFromXp(me.xp.farming);
     const busy = t.farm.filter((f) => f.state.s === 'tilling' && f.state.by === me.id && now < f.state.until).length;
     if (busy >= workSlots(lvl)) throw new Error(`You can work ${workSlots(lvl)} tile(s) at once`);
-    tile.state = { s: 'tilling', start: now, until: now + tillMs(terrain, lvl, me.tools.farming), by: me.id, spr: tile.state.spr, w: tile.state.w };
+    tile.state = { s: 'tilling', start: now, until: now + tillMs(terrain, lvl, hoe), by: me.id, spr: tile.state.spr, w: tile.state.w };
     tile.rev++;
     return { town: t, tile };
   },
@@ -43,10 +48,17 @@ export const farmActions = {
     if (levelFromXp(me.xp.farming) < def.minLevel) throw new Error(`Needs farming level ${def.minLevel}`);
     const g = soilGrade(v);
     if (g < def.minSoil) throw new Error(`${def.name} needs ${SOIL_NAMES[def.minSoil].toLowerCase()} or better`);
-    pay(t, def.cost);
+    if (!def.free) {
+      // use your own seeds first, then the town's
+      const id = seedItem(seed);
+      const mine = invMut(t.players.find((p) => p.id === me.id)!);
+      if ((mine.bag[id] ?? 0) > 0) removeItems(mine.bag, { [id]: 1 });
+      else if ((storageOf(t)[id] ?? 0) > 0) removeItems(storageOf(t), { [id]: 1 });
+      else throw new Error(`No ${def.name.toLowerCase()} seeds — forage, harvest or buy some`);
+    }
     tile.state = { s: 'growing', seed, planted: now, need: def.growMs, grown: 0, since: now, g, w: v.w, spr: v.spr };
     tile.rev++;
-    return { town: t, tile, cost: def.cost };
+    return { town: t, tile };
   },
   water(town: Town, me: Player, idx: number, now: number) {
     const t = clone(town);
@@ -89,7 +101,14 @@ export const farmActions = {
     const r = harvestResult(v.seed, soilGrade(v), levelFromXp(me.xp.farming), st['yield.farming']);
     addDelta(t.resources, r.gain);
     r.xp = Math.floor(r.xp * st['xp.farming']);
-    t.players.find((p) => p.id === me.id)!.xp.farming += r.xp;
+    const p = t.players.find((x) => x.id === me.id)!;
+    p.xp.farming += r.xp;
+    earnWages(p, r.xp);
+    const back = seedItem(v.seed);
+    if (!SEEDS[v.seed].free && hash01(`${t.code}:seed:${idx}:${v.planted}`) < SEED_RETURN && fits(storageOf(t), { [back]: 1 }, STORAGE_SLOTS)) {
+      storageOf(t)[back] = (storageOf(t)[back] ?? 0) + 1;
+      r.items = { [back]: 1 };
+    }
     tile.state = { s: 'tilled', g: soilGrade(v), w: tile.state.w, spr: tile.state.spr };
     tile.rev++;
     return { town: t, tile, result: r };

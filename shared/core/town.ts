@@ -23,6 +23,10 @@ export interface Town {
   farm: FarmTile[];
   players: Player[];
   feed: FeedEntry[];
+  /** Town Hall storage: shared items anyone can take (seeds here are used when planting). */
+  storage?: { items: Record<string, number>; rev: number };
+  /** Forage spots taken, per 2-hour window. */
+  forage?: Record<string, { taken: number[]; rev: number }>;
 }
 
 const zeroSkills = () => Object.fromEntries(SKILLS.map((s) => [s, 0])) as Record<Skill, number>;

@@ -1,5 +1,5 @@
 // Skills, XP levels, tiers, personal tools, mentoring.
-import type { Delta, Resource } from './resources.ts';
+import type { Delta } from './resources.ts';
 
 // ---------- Skills ----------
 
@@ -33,27 +33,9 @@ export const TIERS: Tier[] = [
 ];
 
 export const toolBonus = (toolLevel: number) => 1 + 0.15 * toolLevel;
-/**
- * Personal tools are paid with *other* games' goods, so every skill feeds the others:
- * miners buy pickaxes with farm produce, farmers buy hoes with mine output, and so on.
- * Each tool walks up its own currency ladder as it levels.
- */
-export const TOOL_CURRENCIES: Record<Skill, [Resource, Resource, Resource]> = {
-  mining: ['wheat', 'flour', 'meals'],
-  farming: ['stone', 'ore', 'bars'],
-  smelting: ['wheat', 'flour', 'meals'],
-  grinding: ['stone', 'bars', 'gear'],
-  blacksmithing: ['wheat', 'flour', 'meals'],
-  cooking: ['ore', 'bars', 'gear'],
-};
-export function toolCost(skill: Skill, toolLevel: number): Delta {
-  const [a, b, c] = TOOL_CURRENCIES[skill];
-  if (toolLevel === 0) return { [a]: 10 };
-  if (toolLevel === 1) return { [a]: 30 };
-  const m = 2.2 ** (toolLevel - 2);
-  if (toolLevel < 4) return { [a]: Math.round(60 * m), [b]: Math.round(10 * m) };
-  return { [b]: Math.round(25 * m), [c]: Math.round(6 * m) };
-}
+/** Crafting-skill tools (bellows, millstone…) are personal: paid with wages. Mining/farming use equipment. */
+export const TOOL_SKILLS: Skill[] = ['smelting', 'grinding', 'blacksmithing', 'cooking'];
+export const toolCost = (_skill: Skill, toolLevel: number) => Math.round(20 * 2.5 ** toolLevel); // wages
 
 /** Mentee xp multiplier from level gap. Same level (or lower mentor) = no bonus. */
 export function mentorMultiplier(mentorLevel: number, menteeLevel: number): number {
@@ -73,4 +55,5 @@ export function bestMentor(town: { players: { id: string; name: string; xp: Reco
   return mult > 1 ? { mentor: best!, mult } : { mentor: undefined, mult: 1 };
 }
 
-export interface RunResult { gain: Delta; cost: Delta; xp: number }
+/** A finished run: resources, xp, and items found (`items`) or used up (`used`). */
+export interface RunResult { gain: Delta; cost: Delta; xp: number; items?: Record<string, number>; used?: Record<string, number> }

@@ -72,10 +72,11 @@ function makeDemoTown(): Town {
   const b = (level: number, agoMin = 0) => ({ level, readyAt: now - 1, lastCollected: now - agoMin * 60_000 });
   return {
     code: 'DEMO', name: 'Demo Town', createdAt: now,
-    resources: { ...emptyResources(), stone: 400, ore: 200, wheat: 300, bars: 40, flour: 30, gems: 3 },
-    buildings: { townhall: b(2), mine: b(2, 120), farm: b(1), smelter: { level: 1, readyAt: now + 90_000, lastCollected: now }, mill: b(1), forge: b(0), kitchen: b(0) },
+    resources: { ...emptyResources(), coins: 20, stone: 400, ore: 200, wheat: 300, bars: 40, flour: 30, gems: 3 },
+    buildings: { townhall: b(2), mine: b(2, 120), farm: b(1), smelter: { level: 1, readyAt: now + 90_000, lastCollected: now }, mill: b(1), market: b(1), forge: b(0), kitchen: b(0) },
     farm: [...Array(FARM_TILES).keys()].map((idx) => ({ idx, rev: 0, state: idx === 1 ? { s: 'growing', seed: 'sprouts', planted: now - 20_000, need: 40_000, grown: 20_000, since: now, w: now + 600_000 } : idx === 2 ? { s: 'growing', seed: 'sprouts', planted: now - 60_000, need: 40_000, grown: 40_000, since: now } : idx === 3 ? { s: 'tilled' } : { s: 'wild' } } as FarmTile)),
-    players: [normalizePlayer('me', 'You', { mining: 1400, farming: 300 }, {}), normalizePlayer('gf', 'Partner', { mining: 50, farming: 2000 }, {})],
+    storage: { items: { 'seed:wheat': 4 }, rev: 0 },
+    players: [normalizePlayer('me', 'You', { mining: 1400, farming: 300 }, {}, { inv: { bag: { wood: 6, fiber: 4, snack: 2, nugget: 2 }, equip: {}, wages: 60, boosts: [] } }), normalizePlayer('gf', 'Partner', { mining: 50, farming: 2000 }, {})],
     feed: [{ t: now, text: 'Demo mode — nothing is saved' }],
   };
 }
@@ -149,8 +150,13 @@ export async function persist(before: Town, after: Town, meId: string, feed?: st
 
   const changed = changedEntities(before, after);
   for (const [i, { row, prevRev }] of changed.entries()) {
-    const done = check(await sb.from('entities').update({ state: row.state, rev: prevRev + 1 })
+    let done = check(await sb.from('entities').update({ state: row.state, rev: prevRev + 1 })
       .eq('town_code', code).eq('kind', row.kind).eq('key', row.key).eq('rev', prevRev).select('key'));
+    if (!done.length && prevRev === 0) {
+      // a brand-new entity (e.g. this forage window): create it; a duplicate means someone beat us
+      const ins = await sb.from('entities').insert({ town_code: code, kind: row.kind, key: row.key, state: row.state, rev: 1 }).select('key');
+      done = ins.error ? [] : (ins.data ?? []);
+    }
     if (!done.length) {
       if (i === 0) await addRes(code, negate(delta)); // nothing applied yet: undo the payment
       throw new Error('Someone else just changed that');

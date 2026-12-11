@@ -1,0 +1,58 @@
+// Town Hall: shared storage (take / auto-used seeds) and the workbench (craft gear and supplies).
+import { BAG_SLOTS, BUILDING_DEFS, CRAFTS, actions, effLevel, fits, fmtItems, hasItems, inv, item } from '../../../../shared/game.ts';
+import type { Ctx } from '../../App.tsx';
+import { Card } from '../../ui/kit.tsx';
+
+export function StorageCard({ ctx }: { ctx: Ctx }) {
+  const { town, me, act } = ctx;
+  const items = town.storage?.items ?? {};
+  const bag = inv(me).bag;
+  return (
+    <Card title="📦 Town storage" sub="shared — anyone can take; seeds here are used when anyone plants">
+      {!Object.keys(items).length && <p className="muted">Empty. Put items here from your bag, or buy seeds at the Market.</p>}
+      <div className="item-grid">
+        {Object.entries(items).map(([id, n]) => (
+          <div key={id} className="item">
+            <span className="icon">{item(id).icon}</span>
+            <b>{item(id).name} ×{n}</b>
+            <button className="secondary small" disabled={!fits(bag, { [id]: 1 }, BAG_SLOTS)} onClick={() => act((t) => actions.take(t, me.id, id, 1), `Took ${item(id).icon}`)}>Take 1</button>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+export function WorkbenchCard({ ctx }: { ctx: Ctx }) {
+  const { town, me, now, act } = ctx;
+  const i = inv(me);
+  const have = (out: string) => i.bag[out] || Object.values(i.equip).includes(out);
+  // show each gear line up to the next level you don't own yet, plus supplies
+  const shown = CRAFTS.filter((c) => {
+    const d = item(c.out);
+    if (!d.slot) return true;
+    if (have(c.out)) return false;
+    const prev = `${d.slot}:${d.level! - 1}`;
+    return d.level === 1 || have(prev);
+  });
+  return (
+    <Card title="🔨 Workbench" sub="craft with your own items and 💰 wages — better gear needs the Forge">
+      <div className="item-grid">
+        {shown.map((c) => {
+          const d = item(c.out);
+          const needOk = !c.needs || effLevel(town.buildings[c.needs.building], now) >= c.needs.level;
+          const ok = needOk && hasItems(i.bag, c.items) && i.wages >= c.wages && fits(i.bag, { [c.out]: 1 }, BAG_SLOTS);
+          return (
+            <div key={c.out} className="item">
+              <span className="icon">{d.icon}</span>
+              <b>{d.name}</b>
+              <small>{d.blurb}</small>
+              <small>{fmtItems(c.items)} · 💰{c.wages}{c.needs && ` · ${BUILDING_DEFS[c.needs.building].name} ${c.needs.level}`}</small>
+              <button className="small" disabled={!ok} onClick={() => act((t) => actions.craft(t, me.id, c.out, Date.now()), `Crafted ${d.icon} ${d.name}`)}>Craft</button>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}

@@ -35,7 +35,25 @@ const farm: EntityKind = {
   },
 };
 
-export const ENTITY_KINDS: Record<string, EntityKind> = { building, farm };
+const storage: EntityKind = {
+  rows: (t) => [{ kind: 'storage', key: 'townhall', state: { items: t.storage?.items ?? {} }, rev: t.storage?.rev ?? 0 }],
+  defaults: () => [{ kind: 'storage', key: 'townhall', state: { items: {} }, rev: 0 }],
+  load: (t, rows) => {
+    const r = rows[0];
+    t.storage = { items: (r?.state as { items?: Record<string, number> })?.items ?? {}, rev: r?.rev ?? 0 };
+  },
+};
+
+/** One row per 2-hour forage window (created by the first pick). */
+const forage: EntityKind = {
+  rows: (t) => Object.entries(t.forage ?? {}).map(([w, f]) => ({ kind: 'forage', key: w, state: { taken: f.taken }, rev: f.rev })),
+  defaults: () => [],
+  load: (t, rows) => {
+    t.forage = Object.fromEntries(rows.map((r) => [r.key, { taken: (r.state as { taken: number[] }).taken ?? [], rev: r.rev }]));
+  },
+};
+
+export const ENTITY_KINDS: Record<string, EntityKind> = { building, farm, storage, forage };
 
 export const entityRows = (t: Town) => Object.values(ENTITY_KINDS).flatMap((k) => k.rows(t));
 

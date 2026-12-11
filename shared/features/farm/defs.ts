@@ -38,13 +38,16 @@ export type TileState = TileExtras & (
 export interface FarmTile { idx: number; state: TileState; rev: number }
 
 export type SeedId = 'sprouts' | 'wheat' | 'barley' | 'golden';
-export interface SeedDef { name: string; minLevel: number; minSoil: number; growMs: number; yield: number; cost: Delta; icon: string }
+/** Every seed but Sprouts is an item (bag or Town Hall storage) used up when planting. */
+export interface SeedDef { name: string; minLevel: number; minSoil: number; growMs: number; yield: number; icon: string; free?: boolean }
 export const SEEDS: Record<SeedId, SeedDef> = {
-  sprouts: { name: 'Sprouts', minLevel: 1, minSoil: 0, growMs: 40_000, yield: 2, cost: {}, icon: '🥬' },
-  wheat: { name: 'Wheat', minLevel: 1, minSoil: 1, growMs: 10 * 60_000, yield: 8, cost: {}, icon: '🌾' },
-  barley: { name: 'Barley', minLevel: 5, minSoil: 2, growMs: 45 * 60_000, yield: 20, cost: { wheat: 4 }, icon: '🌿' },
-  golden: { name: 'Golden wheat', minLevel: 10, minSoil: 3, growMs: 3 * 3_600_000, yield: 60, cost: { wheat: 15, gems: 1 }, icon: '✨' },
+  sprouts: { name: 'Sprouts', minLevel: 1, minSoil: 0, growMs: 40_000, yield: 2, icon: '🥬', free: true },
+  wheat: { name: 'Wheat', minLevel: 1, minSoil: 1, growMs: 10 * 60_000, yield: 8, icon: '🌾' },
+  barley: { name: 'Barley', minLevel: 5, minSoil: 2, growMs: 45 * 60_000, yield: 20, icon: '🌿' },
+  golden: { name: 'Golden wheat', minLevel: 10, minSoil: 3, growMs: 3 * 3_600_000, yield: 60, icon: '✨' },
 };
+/** Chance a harvest gives a seed back (into the Town Hall storage) — not enough to self-sustain. */
+export const SEED_RETURN = 0.7;
 export const FERTILIZER_LEVEL = 3;
 export const FERTILIZER_COST: Delta = { flour: 2 };
 

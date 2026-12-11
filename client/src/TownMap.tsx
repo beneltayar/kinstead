@@ -1,6 +1,7 @@
 // 2.5D isometric town map drawn in SVG. Click a building to enter it.
 import {
   BUILDINGS, BUILDING_DEFS, effLevel, isBuilding, isUnlocked, pendingProduction, fmtDelta, farmSize, tileView, terrainAt, TERRAIN,
+  actions, forageLeft, item,
   type Town, type Player,
   type BuildingId,
 } from '../../shared/game.ts';
@@ -27,8 +28,10 @@ const N = 9; // grid size
 const iso = (x: number, y: number) => ({ x: (x - y) * (TW / 2), y: (x + y) * (TH / 2) });
 
 const PLOTS: Record<BuildingId, [number, number]> = {
-  townhall: [4, 4], mine: [1, 2], farm: [6, 1], smelter: [1, 6], mill: [7, 4], forge: [4, 7.2], kitchen: [7, 7],
+  townhall: [4, 4], mine: [1, 2], farm: [6, 1], smelter: [1, 6], mill: [7, 4], market: [3.3, 1.3], forge: [4, 7.2], kitchen: [7, 7],
 };
+/** Forage spots (index = spot number in shared forage rules). */
+const FORAGE_POS: [number, number][] = [[2.4, 3.3], [6, 5.7], [2.7, 6.9], [5.7, 8.2], [0.7, 5.2]];
 const TREES: [number, number][] = [[0, 0], [0, 4], [3, 0], [8, 0], [8, 2], [0, 8], [2, 8.5], [8.5, 8.5], [5.5, 2.6], [2.6, 4.6]];
 
 export function fmtDur(ms: number) {
@@ -110,6 +113,17 @@ function BuildingArt({ id, level }: { id: BuildingId; level: number }) {
           {id !== 'kitchen' && <rect x="-28" y="-6" width="12" height="8" fill="#f2a43a" opacity="0.9" />}
         </g>
       );
+    case 'market':
+      return (
+        <g>
+          <polygon points="-30,0 0,15 30,0 0,-15" fill="#a9824f" />
+          <rect x="-26" y="-30" width="4" height="30" fill="#6b4a2f" /><rect x="22" y="-30" width="4" height="30" fill="#6b4a2f" />
+          <polygon points="-34,-30 34,-30 28,-44 -28,-44" fill="#d9534f" />
+          {[-24, -8, 8].map((x) => <polygon key={x} points={`${x},-44 ${x + 8},-44 ${x + 9},-30 ${x + 1},-30`} fill="#fff4e0" />)}
+          <rect x="-20" y="-14" width="40" height="10" fill="#8a6240" />
+          <circle cx="-10" cy="-16" r="4" fill="#e08a3a" /><circle cx="2" cy="-16" r="4" fill="#9ccf5f" /><circle cx="12" cy="-16" r="4" fill="#e6c14a" />
+        </g>
+      );
     case 'townhall':
       return (
         <g>
@@ -133,7 +147,7 @@ function Scaffold() {
 }
 
 export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) => void }) {
-  const { town, now, me } = ctx;
+  const { town, now, me, act } = ctx;
   const order = [...BUILDINGS].sort((a, b) => PLOTS[a][0] + PLOTS[a][1] - (PLOTS[b][0] + PLOTS[b][1]));
   const minX = iso(0, N).x - TW / 2, maxX = iso(N, 0).x + TW / 2;
 
@@ -156,6 +170,19 @@ export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) =>
         {TREES.map(([x, y], i) => {
           const p = iso(x + 0.5, y + 0.5);
           return <g key={i} transform={`translate(${p.x} ${p.y})`}><rect x="-2" y="-14" width="4" height="14" fill="#6b4a2f" /><circle cy="-22" r="12" fill="#4f8a3c" /><circle cx="-5" cy="-26" r="7" fill="#5d9c48" /></g>;
+        })}
+
+        {/* forage spots: first to tap takes the item */}
+        {forageLeft(town, now).map((id, spot) => {
+          if (!id) return null;
+          const p = iso(FORAGE_POS[spot][0], FORAGE_POS[spot][1]);
+          return (
+            <g key={`f${spot}`} transform={`translate(${p.x} ${p.y})`} className="plot forage" onClick={() => act((t) => actions.forage(t, me.id, spot, Date.now()), `Found ${item(id).icon} ${item(id).name}`)}>
+              <ellipse cx="0" cy="0" rx="16" ry="8" fill="#00000018" />
+              <circle cx="-6" cy="-8" r="9" fill="#5d9c48" /><circle cx="6" cy="-9" r="8" fill="#6fae4f" /><circle cx="0" cy="-15" r="8" fill="#68a64c" />
+              <g className="bubble"><text y="-28" textAnchor="middle" fontSize="16">{item(id).icon}</text></g>
+            </g>
+          );
         })}
 
         {order.map((id) => {

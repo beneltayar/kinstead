@@ -2,6 +2,7 @@
 import { progressActions } from './core/progress.ts';
 import { buildingActions } from './features/town/buildings.ts';
 import { farmActions } from './features/farm/actions.ts';
+import { itemActions } from './features/items/actions.ts';
 
 export * from './core/resources.ts';
 export * from './core/skills.ts';
@@ -16,5 +17,9 @@ export * from './features/farm/weather.ts';
 export * from './features/farm/actions.ts';
 export * from './features/mine/defs.ts';
 export * from './registry.ts';
+export * from './core/rng.ts';
+export * from './features/items/defs.ts';
+export * from './features/items/inventory.ts';
+export * from './features/items/actions.ts';
 
-export const actions = { ...buildingActions, ...progressActions, ...farmActions };
+export const actions = { ...buildingActions, ...progressActions, ...farmActions, ...itemActions };

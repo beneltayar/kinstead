@@ -1,9 +1,9 @@
 // Side-view dig-down mine (rendering + input). Rules live in shared/features/mine/engine.ts.
 // Hold a direction to keep digging; climb back to the cart to bank loot before your energy runs out.
 import { useEffect, useRef, useState } from 'react';
-import { depthDrain, fmtDelta, type RunResult } from '../../../shared/game.ts';
+import { depthDrain, fmtDelta, fmtItems, item, type RunResult } from '../../../shared/game.ts';
 import {
-  HP, MINE_H as H, MINE_W as W, STATION_X, SURFACE, Tile, act as mineAct, createRun, depthOf, rand, runResult, runValue, tick,
+  HP, MINE_H as H, MINE_W as W, STATION_X, SURFACE, Tile, act as mineAct, createRun, eatSnack, depthOf, rand, runResult, runValue, tick,
   type MineParams,
 } from '../../../shared/features/mine/engine.ts';
 
@@ -18,6 +18,7 @@ const COLORS: Record<Tile, [string, string]> = {
   [Tile.Gem]: ['#5c5a66', '#b46cf0'],
   [Tile.Wall]: ['#2f2c2b', '#252322'],
   [Tile.Hard]: ['#56535a', '#47444b'],
+  [Tile.Chest]: ['#7d7a78', '#c8902f'],
 };
 
 type Dir = [number, number];
@@ -50,10 +51,15 @@ export function MineGame({ onDone, ...params }: Props) {
       const { x, y, tile } = res.broke;
       for (let i = 0; i < 8; i++)
         view.current.particles.push({ x: x * T + T / 2, y: y * T + T / 2, vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 4, c: COLORS[tile][1], life: 30 });
+      if (res.found) flashMsg(`Found ${item(res.found).icon} ${item(res.found).name}! Deposit it to keep it.`);
+      if (res.bagFull) flashMsg('📦 Your bag is full — the chest crumbles.');
       sync();
     }
   };
   const finish = () => onDone(runResult(run.current));
+  const [msg, setMsg] = useState('');
+  const flashMsg = (m: string) => { setMsg(m); setTimeout(() => setMsg(''), 2500); };
+  const eat = () => { if (eatSnack(run.current)) { flashMsg('🥪 +energy'); sync(); } };
 
   // keyboard: hold a direction to keep moving / digging
   useEffect(() => {
@@ -109,6 +115,10 @@ export function MineGame({ onDone, ...params }: Props) {
           const sz = t === Tile.Ore || t === Tile.Gem ? 6 : 4;
           if (t === Tile.Gem) { ctx.beginPath(); ctx.moveTo(x * T + sx + 3, y * T + sy); ctx.lineTo(x * T + sx + 6, y * T + sy + 3); ctx.lineTo(x * T + sx + 3, y * T + sy + 6); ctx.lineTo(x * T + sx, y * T + sy + 3); ctx.fill(); }
           else ctx.fillRect(x * T + sx, y * T + sy, sz, sz);
+        }
+        if (t === Tile.Chest) {
+          ctx.fillStyle = '#7a5230'; ctx.fillRect(x * T + 5, y * T + 10, T - 10, T - 14);
+          ctx.fillStyle = '#c8902f'; ctx.fillRect(x * T + 5, y * T + 10, T - 10, 4); ctx.fillRect(x * T + T / 2 - 2, y * T + 14, 4, 5);
         }
         if (y === SURFACE && (t === Tile.Dirt || t === Tile.Stone)) { ctx.fillStyle = '#6fae4f'; ctx.fillRect(x * T, y * T, T, 6); }
         ctx.strokeStyle = '#00000022'; ctx.strokeRect(x * T + 0.5, y * T + 0.5, T - 1, T - 1);
@@ -197,7 +207,9 @@ export function MineGame({ onDone, ...params }: Props) {
       <div className="game-hud">
         <span>⬇ {hud.depth}m <small>(drain ×{depthDrain(hud.depth).toFixed(1)})</small></span>
         <span>🎒 {fmtDelta(carried) || 'empty'}</span>
-        <span>🏦 {fmtDelta(banked) || 'nothing banked'}</span>
+        <span>🏦 {fmtDelta(banked) || 'nothing banked'}{fmtItems(r.bankedItems) && ` ${fmtItems(r.bankedItems)}`}</span>
+        {fmtItems(r.carriedItems) && <span>🎒 {fmtItems(r.carriedItems)}</span>}
+        {(r.p.snacks ?? 0) > 0 && <button className="small" disabled={r.snacksEaten >= (r.p.snacks ?? 0)} onClick={eat}>🥪 Eat ({(r.p.snacks ?? 0) - r.snacksEaten})</button>}
       </div>
       <div className="energy"><div className={pct < 0.25 ? 'low' : ''} style={{ width: `${pct * 100}%` }} /><span>🫁 {Math.ceil(hud.energy)}/{r.maxEnergy}</span></div>
       <canvas ref={canvas} width={W * T} height={VIEW_ROWS * T} onClick={onClick} className="mine-canvas" />
@@ -205,6 +217,7 @@ export function MineGame({ onDone, ...params }: Props) {
         <DBtn d={[0, -1]} label="▲" />
         <div><DBtn d={[-1, 0]} label="◀" /><DBtn d={[0, 1]} label="▼" /><DBtn d={[1, 0]} label="▶" /></div>
       </div>
+      {msg && <p className="good">{msg}</p>}
       {hud.failed && <p className="err">😵 You passed out! Lost {fmtDelta(runValue(r, hud.lost)) || 'nothing'} — only deposited loot is safe.</p>}
       <button className="big" onClick={finish}>Leave mine {fmtDelta(banked, '+')}</button>
       {!hud.failed && Object.keys(carried).length > 0 && <p className="hint">⚠️ Leaving now loses your backpack — deposit at the cart on the surface first.</p>}

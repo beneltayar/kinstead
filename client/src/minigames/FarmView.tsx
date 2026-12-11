@@ -5,7 +5,7 @@ import { useState } from 'react';
 import {
   FARM_COLS, canAfford, harvestResult, FERTILIZER_COST, FERTILIZER_LEVEL, SEEDS, SOIL_NAMES, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN, actions,
   effLevel, farmSize, fmtDelta, isRaining, levelFromXp, nextWeatherChange, soilGrade, terrainAt, tileView, tillMs,
-  workSlots, perkLevel, stats, type SeedId, type Town,
+  workSlots, perkLevel, stats, type SeedId, type Town, inv, seedItem,
 } from '../../../shared/game.ts';
 import * as api from '../api.ts';
 import { Card } from '../ui/kit.tsx';
@@ -82,14 +82,15 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
         {(Object.keys(SEEDS) as SeedId[]).map((id) => {
           const s = SEEDS[id];
           const locked = lvl < s.minLevel;
-          const broke = !canAfford(town.resources, s.cost);
+          const seeds = s.free ? Infinity : (inv(me).bag[seedItem(id)] ?? 0) + (town.storage?.items[seedItem(id)] ?? 0);
+          const broke = seeds === 0;
           return (
             <button key={id} className={`seed ${seed === id && !fert ? 'on' : ''}`} disabled={locked || broke}
               onClick={() => { setSeed(id); setFert(false); }}
-              title={`Grows in ${fmtDur(s.growMs)} · base yield ${s.yield}🌾 · needs ${SOIL_NAMES[s.minSoil].toLowerCase()}+ ${fmtDelta(s.cost) && '· costs ' + fmtDelta(s.cost)}`}>
-              {locked ? '🔒' : s.icon} {s.name}
+              title={`Grows in ${fmtDur(s.growMs)} · base yield ${s.yield}🌾 · needs ${SOIL_NAMES[s.minSoil].toLowerCase()}+`}>
+              {locked ? '🔒' : s.icon} {s.name} {!s.free && !locked && <span className="badge">{seeds}</span>}
               <small>{locked ? `lv ${s.minLevel}` : `${fmtDur(s.growMs)} · ${SOIL_NAMES[s.minSoil].split(' ')[0]}+ soil`}</small>
-              <small className="yield">→ {fmtDelta(harvestResult(id, s.minSoil, lvl, stats(town, me.id, now)['yield.farming']).gain)}{fmtDelta(s.cost) && ` · costs ${fmtDelta(s.cost)}`}</small>
+              <small className="yield">→ {fmtDelta(harvestResult(id, s.minSoil, lvl, stats(town, me.id, now)['yield.farming']).gain)}{broke && !locked && ' · no seeds'}</small>
             </button>
           );
         })}
