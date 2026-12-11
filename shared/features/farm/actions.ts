@@ -17,6 +17,8 @@ import { settle, soilGrade, tileView } from './weather.ts';
 type Growing = Extract<TileState, { s: 'growing' }>;
 /** Yield bonus for a crop that never went dry and was harvested on time. */
 export const PERFECT_BONUS = 1.25;
+/** A crop is perfect if it never went dry and is picked promptly (within 15% of its grow time). */
+export const stillPerfect = (v: { fert?: boolean; planted: number; need: number }, now: number) => !v.fert && now - v.planted <= v.need * 1.15;
 
 export function harvestResult(seed: SeedId, grade: number, farmingLevel: number, yieldMult: number): RunResult {
   const def = SEEDS[seed];
@@ -96,8 +98,7 @@ export const farmActions = {
     const v = tileView(tile.state, now, idx, t.code);
     if (v.s !== 'growing' || !v.ripe) throw new Error('Not ripe yet');
     const st = stats(t, me.id, now);
-    // perfect crop: never went dry and picked promptly (total time within 15% of the grow time)
-    const perfect = !v.fert && now - v.planted <= v.need * 1.15;
+    const perfect = stillPerfect(v, now);
     const r = harvestResult(v.seed, soilGrade(v), levelFromXp(me.xp.farming), st['yield.farming'] * (perfect ? PERFECT_BONUS : 1));
     addDelta(t.resources, r.gain);
     r.xp = Math.floor(r.xp * st['xp.farming']);

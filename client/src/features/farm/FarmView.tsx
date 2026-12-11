@@ -3,7 +3,7 @@
 // for slower, bigger crops. Tap a tile to do the next thing it needs.
 import { useState } from 'react';
 import {
-  FARM_COLS, canAfford, harvestResult, FERTILIZER_COST, FERTILIZER_LEVEL, SEEDS, SOIL_NAMES, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN, actions,
+  FARM_COLS, stillPerfect, canAfford, harvestResult, FERTILIZER_COST, FERTILIZER_LEVEL, SEEDS, SOIL_NAMES, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN, actions,
   effLevel, farmSize, fmtDelta, isRaining, levelFromXp, nextWeatherChange, soilGrade, terrainAt, tileView, tillMs,
   workSlots, perkLevel, stats, type SeedId, type Town, inv, seedItem,
 } from '../../../../shared/game.ts';
@@ -121,6 +121,7 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
             cls = `soil ${SOIL_CLASS[soilGrade(v)]}${v.ripe ? ' ripe' : wetCls}`;
             pct = Math.min(1, (v.grownNow ?? 0) / v.need);
             icon = v.ripe ? SEEDS[v.seed].icon : pct < 0.33 ? '🌱' : pct < 0.66 ? '☘️' : '🌿';
+            if (stillPerfect(v, now)) icon += '⭐';
             label = v.ripe ? 'Harvest!' : v.wet ? `${fmtDur(v.need - (v.grownNow ?? 0))}${v.fert ? ' 🧪' : ''}` : '💧 Water';
           }
           return (
@@ -135,7 +136,7 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
         })}
       </div>
       <p className="hint">
-        Crops only grow while the soil is wet: water them, wait for rain, or install sprinklers.
+        Crops only grow while the soil is wet: water them, wait for rain, or install sprinklers. ⭐ = still on track for a 🌟 Perfect crop (+25%): never let it dry, harvest on time.
         Start on the starter plots with quick Sprouts. Clear meadow, rocky ground and forest for richer soil:
         slower crops, much bigger harvests. Tougher land needs a better hoe.
       </p>
