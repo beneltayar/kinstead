@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAG_SLOTS, actions, buildDurationMs, inv, isDone, levelFromXp, pendingProduction, stats, tileView, xpForLevel } from '../game.ts';
+import { BAG_SLOTS, actions, buildDurationMs, goals, inv, isDone, levelFromXp, pendingProduction, stats, tileView, xpForLevel } from '../game.ts';
 import { Tile, act, createRun, deepFind, tick } from '../features/mine/engine.ts';
 import { changedEntities, withBumpedRevs } from '../registry.ts';
 import { T0, makeTown } from './helpers.ts';
@@ -183,5 +183,17 @@ describe('records', () => {
   it('a run stores your deepest dive', () => {
     const t = actions.applyRun(makeTown(), 'a', 'mining', { gain: {}, cost: {}, xp: 5, depth: 23 }, 1);
     expect((t.players[0].state.best as Record<string, number>).depth).toBe(23);
+  });
+});
+
+describe('goals', () => {
+  it('new players get first steps; the Town Hall goal points at what is scarcest', () => {
+    const t = makeTown();
+    const g = goals(t, t.players[0], T0);
+    expect(g.some((x) => x.text.startsWith('Start here'))).toBe(true);
+    t.resources = { ...t.resources, stone: 0, ore: 1e6, wheat: 1e6 };
+    const thGoal = goals(t, t.players[0], T0).find((x) => x.text.startsWith('Town Hall'))!;
+    expect(thGoal.text).toContain('most needed');
+    expect(thGoal.open).toBe('mine');
   });
 });
