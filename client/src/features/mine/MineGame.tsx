@@ -47,7 +47,11 @@ export function MineGame({ onDone, record, ...params }: Props) {
   const [hud, setHud] = useState(snapshot);
   const shownEnergy = useRef(hud.energy);
   const shownDepth = useRef(0);
-  const sync = () => { shownEnergy.current = run.current.energy; shownDepth.current = depthOf(run.current); setHud(snapshot()); };
+  const veinHit = useRef(false);
+  const sync = () => {
+    shownEnergy.current = run.current.energy; shownDepth.current = depthOf(run.current); setHud(snapshot());
+    if (!veinHit.current && params.vein !== undefined && shownDepth.current >= params.vein) { veinHit.current = true; flashMsg('🟠 You hit the rich vein — ore everywhere!'); }
+  };
 
   const doAct = (dx: number, dy: number) => {
     const res = mineAct(run.current, dx, dy, performance.now());
