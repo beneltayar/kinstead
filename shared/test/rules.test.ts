@@ -281,3 +281,13 @@ describe('raids', () => {
     expect(raidOf(u, T0 + 7 * 86_400_000).dmg).toEqual({}); // next week: a fresh boss
   });
 });
+
+describe('raid goal', () => {
+  it('appears once the boss is below a quarter hp', () => {
+    const t = makeTown();
+    const me = t.players[0];
+    const has = (u: typeof t) => goals(u, u.players[0], T0).some((g) => g.text.includes('one more dive'));
+    expect(has(t)).toBe(false);
+    expect(has(hitRaid(t, me.id, Math.ceil(raidHp(t) * 0.8), T0))).toBe(true);
+  });
+});
