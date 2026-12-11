@@ -1,7 +1,7 @@
 // 2.5D isometric town map drawn in SVG. Click a building to enter it.
 import {
   BUILDINGS, BUILDING_DEFS, effLevel, isBuilding, isUnlocked, pendingProduction, fmtDelta, farmSize, tileView, terrainAt, TERRAIN,
-  actions, forageLeft, item,
+  actions, forageLeft, goals, item, PROJECTS, PROJECT_IDS, isDone,
   type Town, type Player,
   type BuildingId,
 } from '../../shared/game.ts';
@@ -151,8 +151,17 @@ export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) =>
   const order = [...BUILDINGS].sort((a, b) => PLOTS[a][0] + PLOTS[a][1] - (PLOTS[b][0] + PLOTS[b][1]));
   const minX = iso(0, N).x - TW / 2, maxX = iso(N, 0).x + TW / 2;
 
+  const gs = goals(town, me, now);
   return (
     <div className="map-wrap">
+      <div className="goals">
+        {gs.map((g, i) => (
+          <button key={i} className={`goal ${g.kind}`} onClick={() => g.open && onOpen(g.open as BuildingId)} disabled={!g.open}>
+            <span>{g.icon}</span>
+            <span className="goal-text">{g.text}{g.pct !== undefined && <span className="goal-bar"><span style={{ width: `${Math.max(3, Math.min(100, g.pct * 100))}%` }} /></span>}</span>
+          </button>
+        ))}
+      </div>
       <svg className="map" viewBox={`${minX} -120 ${maxX - minX} ${N * TH + 160}`}>
         {/* ground */}
         {[...Array(N * N).keys()].map((i) => {
@@ -172,6 +181,11 @@ export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) =>
           return <g key={i} transform={`translate(${p.x} ${p.y})`}><rect x="-2" y="-14" width="4" height="14" fill="#6b4a2f" /><circle cy="-22" r="12" fill="#4f8a3c" /><circle cx="-5" cy="-26" r="7" fill="#5d9c48" /></g>;
         })}
 
+        {/* finished town projects stand around the square */}
+        {PROJECT_IDS.filter((id) => isDone(town, id)).map((id, i) => {
+          const p = iso(3 + i * 0.9, 5.6);
+          return <text key={id} x={p.x} y={p.y} fontSize="26" textAnchor="middle">{PROJECTS[id].icon}</text>;
+        })}
         {/* forage spots: first to tap takes the item */}
         {forageLeft(town, now).map((id, spot) => {
           if (!id) return null;

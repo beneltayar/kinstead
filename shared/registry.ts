@@ -53,7 +53,19 @@ const forage: EntityKind = {
   },
 };
 
-export const ENTITY_KINDS: Record<string, EntityKind> = { building, farm, storage, forage };
+/** One row per town project (created by the first contribution). */
+const project: EntityKind = {
+  rows: (t) => Object.entries(t.projects ?? {}).map(([k, p]) => {
+    const { rev, ...state } = p!;
+    return { kind: 'project', key: k, state, rev };
+  }),
+  defaults: () => [],
+  load: (t, rows) => {
+    t.projects = Object.fromEntries(rows.map((r) => [r.key, { ...(r.state as object), rev: r.rev } as NonNullable<Town['projects']>[string]]));
+  },
+};
+
+export const ENTITY_KINDS: Record<string, EntityKind> = { building, farm, storage, forage, project };
 
 export const entityRows = (t: Town) => Object.values(ENTITY_KINDS).flatMap((k) => k.rows(t));
 

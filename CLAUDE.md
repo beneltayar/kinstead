@@ -56,6 +56,7 @@ Items, seeds, recipes, buildings, perks, boosts, equipment = typed tables in `de
 Costs as `Delta`, unlocks as `requires`. Prefer tuning a number in a table to adding a branch.
 
 ## Rules of thumb
+- **Simplest code that works.** Convoluted code is slow and buggy. On every change, look for code to delete; prefer data over branches, one way over two.
 - `shared/` takes `now` and `rng` as arguments. No `Date.now()`, `Math.random()`, DOM or network.
 - Files stay under ~300 lines; split by feature, not by "type of code".
 - UI uses the kit: `<Card title>`, `<ProgressBar>`, `<CostButton cost>` (disables + greys when unaffordable). No ad-hoc styling of these patterns.

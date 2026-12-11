@@ -1,0 +1,74 @@
+// Town projects: big shared goals that take days. Everyone chips in resources, coins and items;
+// finishing one gives the whole town a permanent bonus and changes the map.
+import type { Modifier } from '../../core/stats.ts';
+import { RES_ICON, type Resource } from '../../core/resources.ts';
+import { clone, type Town } from '../../core/town.ts';
+import { effLevel } from '../town/buildings.ts';
+import { item } from '../items/defs.ts';
+import { invMut, removeItems } from '../items/inventory.ts';
+
+export type ProjectId = 'well' | 'lanterns' | 'exchange' | 'statue' | 'bridge';
+export interface ProjectDef {
+  name: string; icon: string; townhall: number; blurb: string; reward: string;
+  /** Needs: resources (incl. coins) from the town, or items (from a contributor's bag). */
+  needs: Record<string, number>;
+  mods?: Omit<Modifier, 'source'>[];
+}
+export const PROJECTS: Record<ProjectId, ProjectDef> = {
+  well: { name: 'Village well', icon: '⛲', townhall: 2, blurb: 'Fresh water for the fields.', reward: 'Watering lasts 25% longer for everyone',
+    needs: { stone: 600, ore: 150, coins: 60, wood: 10 }, mods: [{ stat: 'wateringMs', mult: 1.25 }] },
+  lanterns: { name: "Miners' lanterns", icon: '🏮', townhall: 2, blurb: 'Light the shafts so miners breathe easier.', reward: '+15 max energy underground for everyone',
+    needs: { ore: 300, bars: 40, coins: 80, nugget: 6 }, mods: [{ stat: 'maxEnergy', add: 15 }] },
+  exchange: { name: 'Seed exchange', icon: '🌻', townhall: 3, blurb: 'Farmers trade their best seeds.', reward: 'Harvests return a seed 90% of the time (was 70%)',
+    needs: { wheat: 1500, coins: 150, fiber: 20 } },
+  statue: { name: 'Founders statue', icon: '🗿', townhall: 4, blurb: 'A monument to everyone who built the town.', reward: '+10% xp in every skill for everyone',
+    needs: { stone: 4000, bars: 300, gear: 100, coins: 500, shard: 10 },
+    mods: (['mining', 'farming', 'smelting', 'grinding', 'blacksmithing', 'cooking'] as const).map((s) => ({ stat: `xp.${s}` as const, mult: 1.1 })) },
+  bridge: { name: 'Great bridge', icon: '🌉', townhall: 5, blurb: 'Open the road to the world.', reward: '+15% yield in every skill for everyone',
+    needs: { stone: 12000, bars: 800, gear: 400, meals: 300, coins: 2000, shard: 25 },
+    mods: (['mining', 'farming', 'smelting', 'grinding', 'blacksmithing', 'cooking'] as const).map((s) => ({ stat: `yield.${s}` as const, mult: 1.15 })) },
+};
+export const PROJECT_IDS = Object.keys(PROJECTS) as ProjectId[];
+
+export interface ProjectState { given: Record<string, number>; by: Record<string, number>; doneAt?: number; rev: number }
+export const projectOf = (t: Town, id: ProjectId): ProjectState => t.projects?.[id] ?? { given: {}, by: {}, rev: 0 };
+export const isDone = (t: Town, id: ProjectId) => !!projectOf(t, id).doneAt;
+export const isResource = (k: string): k is Resource => k in RES_ICON;
+export const needIcon = (k: string) => (isResource(k) ? RES_ICON[k] : item(k).icon);
+/** Overall progress 0..1 (each need weighted equally). */
+export function projectProgress(t: Town, id: ProjectId) {
+  const p = projectOf(t, id);
+  const needs = Object.entries(PROJECTS[id].needs);
+  return needs.reduce((a, [k, n]) => a + Math.min(1, (p.given[k] ?? 0) / n), 0) / needs.length;
+}
+/** Contribution points: share of the total, by need, so a wood and 600 stone count fairly. */
+const points = (id: ProjectId, k: string, n: number) => (n / PROJECTS[id].needs[k]) * 100;
+
+/** Town bonuses from finished projects (a stats provider). */
+export const projectMods = (t: Town): Modifier[] =>
+  PROJECT_IDS.filter((id) => isDone(t, id)).flatMap((id) => (PROJECTS[id].mods ?? []).map((m) => ({ ...m, source: PROJECTS[id].name })));
+
+export const projectActions = {
+  /** Give up to `n` of one need (resources from the town, items from your bag). */
+  contribute(town: Town, meId: string, id: ProjectId, key: string, n: number, now: number): Town {
+    const t = clone(town);
+    const def = PROJECTS[id];
+    if (effLevel(t.buildings.townhall, now) < def.townhall) throw new Error(`Needs Town Hall ${def.townhall}`);
+    const p = structuredClone(projectOf(t, id));
+    if (p.doneAt) throw new Error('Already finished');
+    const left = (def.needs[key] ?? 0) - (p.given[key] ?? 0);
+    const give = Math.min(n, left);
+    if (give <= 0) throw new Error('That part is done');
+    if (isResource(key)) {
+      if (t.resources[key] < give) throw new Error('Not enough in the town');
+      t.resources[key] -= give;
+    } else {
+      removeItems(invMut(t.players.find((x) => x.id === meId)!).bag, { [key]: give });
+    }
+    p.given[key] = (p.given[key] ?? 0) + give;
+    p.by[meId] = (p.by[meId] ?? 0) + points(id, key, give);
+    if (Object.entries(def.needs).every(([k, v]) => (p.given[k] ?? 0) >= v)) p.doneAt = now;
+    t.projects = { ...t.projects, [id]: p };
+    return t;
+  },
+};

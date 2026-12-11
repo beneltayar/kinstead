@@ -4,6 +4,7 @@
 import { SKILLS, TOOL_SKILLS, bestMentor, levelFromXp, toolBonus, type Skill } from './skills.ts';
 import { item } from '../features/items/defs.ts';
 import { inv } from '../features/items/inventory.ts';
+import { projectMods } from '../features/projects/projects.ts';
 import type { Player, Town } from './town.ts';
 import { PERKS, PERK_DEFS, perkLevel, type PerkId } from './perks.ts';
 
@@ -42,7 +43,9 @@ const mentoring: StatProvider = ({ town, player }) =>
   SKILLS.map((s): Modifier => ({ stat: `xp.${s}`, mult: bestMentor(town, player.id, s).mult, source: 'Mentor' }));
 
 /** Registered sources. Equipment, boosts etc. add their provider here. */
-export const STAT_PROVIDERS: StatProvider[] = [tools, equipment, boosts, perks, skillLevels, mentoring];
+const townProjects: StatProvider = ({ town }) => projectMods(town);
+
+export const STAT_PROVIDERS: StatProvider[] = [tools, equipment, boosts, perks, skillLevels, mentoring, townProjects];
 
 export type Stats = Record<StatId, number>;
 

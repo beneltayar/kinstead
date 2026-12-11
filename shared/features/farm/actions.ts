@@ -4,6 +4,7 @@ import { levelFromXp, type RunResult } from '../../core/skills.ts';
 import { stats } from '../../core/stats.ts';
 import { clone, pay, type Player, type Town } from '../../core/town.ts';
 import { hash01 } from '../../core/rng.ts';
+import { isDone } from '../projects/projects.ts';
 import { seedItem } from '../items/defs.ts';
 import { STORAGE_SLOTS, fits, invMut, removeItems } from '../items/inventory.ts';
 import { earnWages, storageOf } from '../items/actions.ts';
@@ -105,7 +106,7 @@ export const farmActions = {
     p.xp.farming += r.xp;
     earnWages(p, r.xp);
     const back = seedItem(v.seed);
-    if (!SEEDS[v.seed].free && hash01(`${t.code}:seed:${idx}:${v.planted}`) < SEED_RETURN && fits(storageOf(t), { [back]: 1 }, STORAGE_SLOTS)) {
+    if (!SEEDS[v.seed].free && hash01(`${t.code}:seed:${idx}:${v.planted}`) < (isDone(t, 'exchange') ? 0.9 : SEED_RETURN) && fits(storageOf(t), { [back]: 1 }, STORAGE_SLOTS)) {
       storageOf(t)[back] = (storageOf(t)[back] ?? 0) + 1;
       r.items = { [back]: 1 };
     }

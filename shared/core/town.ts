@@ -27,6 +27,8 @@ export interface Town {
   storage?: { items: Record<string, number>; rev: number };
   /** Forage spots taken, per 2-hour window. */
   forage?: Record<string, { taken: number[]; rev: number }>;
+  /** Town projects in progress / finished. */
+  projects?: Partial<Record<string, { given: Record<string, number>; by: Record<string, number>; doneAt?: number; rev: number }>>;
 }
 
 const zeroSkills = () => Object.fromEntries(SKILLS.map((s) => [s, 0])) as Record<Skill, number>;

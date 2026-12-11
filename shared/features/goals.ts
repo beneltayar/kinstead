@@ -1,0 +1,40 @@
+// "What should I do next?" — a few concrete goals for this check-in, from quick to big.
+import { RES_ICON, type Resource } from '../core/resources.ts';
+import { SKILLS, SKILL_ICON, TIERS, levelFromXp, xpForLevel } from '../core/skills.ts';
+import type { Player, Town } from '../core/town.ts';
+import { BUILDING_DEFS, SKILL_BUILDING, TOWNHALL_MAX, effLevel, isBuilding, upgradeCost } from './town/buildings.ts';
+import { forageLeft } from './items/actions.ts';
+import { PROJECTS, PROJECT_IDS, isDone, projectProgress } from './projects/projects.ts';
+
+export interface Goal { icon: string; text: string; pct?: number; kind: 'now' | 'today' | 'week'; open?: string }
+
+export function goals(t: Town, me: Player, now: number): Goal[] {
+  const out: Goal[] = [];
+  // now (farm and mine needs already show on the map)
+  const forage = forageLeft(t, now).filter(Boolean).length;
+  if (forage) out.push({ icon: '🌿', text: `${forage} forage spot${forage > 1 ? 's' : ''} on the map`, kind: 'now' });
+
+  // today: the next Town Hall
+  const th = t.buildings.townhall;
+  if (isBuilding(th, now)) out.push({ icon: '🏗️', text: `Town Hall ${th.level} is being built`, kind: 'today' });
+  else if (th.level < TOWNHALL_MAX) {
+    const cost = upgradeCost('townhall', th.level);
+    const parts = Object.entries(cost) as [Resource, number][];
+    const pct = parts.reduce((a, [r, n]) => a + Math.min(1, t.resources[r] / n), 0) / parts.length;
+    const short = parts.filter(([r, n]) => t.resources[r] < n).map(([r, n]) => `${n - Math.floor(t.resources[r])}${RES_ICON[r]}`).join(' ');
+    const unlocks = Object.values(BUILDING_DEFS).filter((d) => d.requires === th.level + 1).map((d) => d.name).join(', ');
+    out.push({ icon: '🏛️', text: `Town Hall ${th.level + 1}${unlocks ? ` (unlocks ${unlocks})` : ''}${short ? ` — need ${short}` : ' — ready to build!'}`, kind: 'today', pct, open: 'townhall' });
+  }
+  // today: your closest skill tier
+  const next = SKILLS.filter((s) => effLevel(t.buildings[SKILL_BUILDING[s]], now) > 0).flatMap((s) => {
+    const l = levelFromXp(me.xp[s]);
+    const tier = TIERS.find((x) => x.minLevel > l);
+    return tier ? [{ s, tier, l, pct: me.xp[s] / xpForLevel(tier.minLevel) }] : [];
+  }).sort((a, b) => b.pct - a.pct)[0];
+  if (next) out.push({ icon: SKILL_ICON[next.s], text: `${next.s} ${next.tier.name} at level ${next.tier.minLevel} (you're ${next.l})`, kind: 'today', pct: next.pct });
+
+  // week: the town project
+  const proj = PROJECT_IDS.find((id) => !isDone(t, id) && effLevel(th, now) >= PROJECTS[id].townhall);
+  if (proj) out.push({ icon: PROJECTS[proj].icon, text: `Town project: ${PROJECTS[proj].name} — ${PROJECTS[proj].reward.toLowerCase()}`, kind: 'week', pct: projectProgress(t, proj), open: 'townhall' });
+  return out;
+}

@@ -123,3 +123,17 @@ describe('items', () => {
     expect(b.storage!.items['seed:wheat']).toBe(2);
   });
 });
+
+import { isDone } from '../game.ts';
+describe('town projects', () => {
+  it('finishing a project gives everyone its bonus', () => {
+    let t = makeTown();
+    t.buildings.townhall.level = 2;
+    t.resources.coins = 100;
+    t.players[0].state = { inv: { bag: { wood: 10 }, equip: {}, wages: 0, boosts: [] } };
+    for (const [k, n] of Object.entries({ stone: 600, ore: 150, coins: 60, wood: 10 })) t = actions.contribute(t, 'a', 'well', k, n, T0);
+    expect(isDone(t, 'well')).toBe(true);
+    expect(stats(t, 'b', T0).wateringMs).toBe(75_000);
+    expect(() => actions.contribute(t, 'a', 'well', 'stone', 1, T0)).toThrow();
+  });
+});
