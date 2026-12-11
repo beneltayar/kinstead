@@ -1,11 +1,11 @@
-// Supabase-backed game API. Game rules run here in the client (friendly game, no anti-cheat);
-// the database only stores state. Shared resources change through an atomic add/subtract RPC
-// so simultaneous actions never overwrite each other.
+// Supabase persistence. Game rules live in shared/game.ts (the client is authoritative);
+// these functions mirror each local action in the database. Shared resources change through
+// an atomic add_res RPC; buildings and farm tiles use compare-and-set so players don't clobber.
 import { createClient, type Session as AuthSession } from '@supabase/supabase-js';
 import {
-  BUILDINGS, BUILDING_DEFS, TOOL_NAMES, levelFromXp, maxBuildingLevel, mentorMultiplier, miniGameReward,
-  newPlayer, pendingProduction, toolCost, upgradeCost,
-  type BuildingId, type Player, type Resources, type Skill, type Town,
+  BUILDINGS, FARM_TILES, emptyResources, fmtDelta, levelFromXp, negate, normalizePlayer, pendingProduction,
+  sumDelta, upgradeCost, buildDurationMs, BUILDING_DEFS, TOOL_NAMES, SKILL_ICON,
+  type BuildingId, type Delta, type FarmTile, type Player, type RunResult, type Skill, type Town,
 } from '../../shared/game.ts';
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -33,23 +33,24 @@ function check<T>(r: { data: T; error: { message: string } | null }): NonNullabl
   if (r.error) throw new Error(r.error.message);
   return r.data as NonNullable<T>;
 }
+const iso = (ms: number) => new Date(ms).toISOString();
 
-/** Raw last_collected strings, for compare-and-set on collect. */
+/** Raw timestamps from the DB, for exact compare-and-set. */
 const rawCollected = new Map<string, string>();
 
-type Delta = Partial<Resources>;
-const neg = (d: Delta): Delta => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, -(v ?? 0)]));
-const sum = (...ds: Delta[]): Delta => {
-  const out: Delta = {};
-  for (const d of ds) for (const [k, v] of Object.entries(d)) out[k as keyof Resources] = (out[k as keyof Resources] ?? 0) + (v ?? 0);
-  return out;
-};
-
-async function addResources(code: string, d: Delta): Promise<boolean> {
-  return check(await sb.rpc('add_resources', { code, d_ore: d.ore ?? 0, d_crops: d.crops ?? 0, d_iron: d.iron ?? 0 }));
+async function addRes(code: string, d: Delta): Promise<void> {
+  if (DEMO) return;
+  const delta = Object.fromEntries(Object.entries(d).filter(([, v]) => v));
+  if (!Object.keys(delta).length) return;
+  if (!check(await sb.rpc('add_res', { p_code: code, delta }))) throw new Error('Not enough resources');
 }
 async function log(code: string, text: string) {
+  if (DEMO) return;
   check(await sb.from('feed').insert({ town_code: code, text }));
+}
+async function setXp(code: string, me: Player) {
+  if (DEMO) return;
+  check(await sb.from('members').update({ xp: me.xp, tools: me.tools }).eq('town_code', code).eq('user_id', me.id));
 }
 
 // ---------- Reads ----------
@@ -63,44 +64,80 @@ export async function myTowns(): Promise<{ code: string; name: string }[]> {
   }));
 }
 
+/** Create any building / farm rows a town doesn't have yet (new content, older towns). */
+async function ensureRows(code: string, haveBuildings: Set<string>, haveTiles: Set<number>) {
+  const b = BUILDINGS.filter((id) => !haveBuildings.has(id)).map((id) => ({ town_code: code, id, level: 0 }));
+  const f = [...Array(FARM_TILES).keys()].filter((i) => !haveTiles.has(i)).map((idx) => ({ town_code: code, idx }));
+  if (b.length) check(await sb.from('buildings').upsert(b, { ignoreDuplicates: true }));
+  if (f.length) check(await sb.from('farm_tiles').upsert(f, { ignoreDuplicates: true }));
+  return b.length + f.length > 0;
+}
+
+// ---------- Dev-only offline demo (?demo): a fake town kept in memory ----------
+export const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has('demo');
+export let demoTown: Town | null = null;
+export const setDemoTown = (t: Town) => { if (DEMO) demoTown = t; };
+function makeDemoTown(): Town {
+  const now = Date.now();
+  const b = (level: number, agoMin = 0) => ({ level, readyAt: now - 1, lastCollected: now - agoMin * 60_000 });
+  return {
+    code: 'DEMO', name: 'Demo Town', createdAt: now,
+    resources: { ...emptyResources(), stone: 400, ore: 200, wheat: 300, bars: 40, flour: 30, gems: 3 },
+    buildings: { townhall: b(2), mine: b(2, 120), farm: b(1), smelter: { level: 1, readyAt: now + 90_000, lastCollected: now }, mill: b(1), forge: b(0), kitchen: b(0) },
+    farm: [...Array(FARM_TILES).keys()].map((idx) => ({ idx, rev: 0, state: idx === 1 ? { s: 'growing', seed: 'wheat', planted: now - 9 * 60_000, until: now + 60_000 } : idx === 2 ? { s: 'growing', seed: 'wheat', planted: now - 20 * 60_000, until: now - 1 } : idx === 3 ? { s: 'tilled' } : { s: 'wild' } } as FarmTile)),
+    players: [normalizePlayer('me', 'You', { mining: 1400, farming: 300 }, {}), normalizePlayer('gf', 'Partner', { mining: 50, farming: 2000 }, {})],
+    feed: [{ t: now, text: 'Demo mode — nothing is saved' }],
+  };
+}
+
 export async function getTown(code: string): Promise<Town> {
-  const [t, m, b, f] = await Promise.all([
+  if (DEMO) return (demoTown ??= makeDemoTown());
+  const [t, m, b, ft, f] = await Promise.all([
     sb.from('towns').select('*').eq('code', code).single(),
     sb.from('members').select('*').eq('town_code', code).order('joined_at'),
     sb.from('buildings').select('*').eq('town_code', code),
+    sb.from('farm_tiles').select('*').eq('town_code', code).order('idx'),
     sb.from('feed').select('t, text').eq('town_code', code).order('t', { ascending: false }).limit(50),
   ]);
   const town = check(t);
+  const bRows = check(b);
+  const tRows = check(ft);
+  if (await ensureRows(code, new Set(bRows.map((r) => r.id)), new Set(tRows.map((r) => r.idx)))) return getTown(code);
+
   const buildings = {} as Town['buildings'];
-  for (const row of check(b)) {
+  for (const row of bRows) {
+    if (!(BUILDINGS as readonly string[]).includes(row.id)) continue;
     rawCollected.set(`${code}:${row.id}`, row.last_collected);
-    buildings[row.id as BuildingId] = { level: row.level, lastCollected: Date.parse(row.last_collected) };
+    buildings[row.id as BuildingId] = {
+      level: row.level,
+      readyAt: Date.parse(row.ready_at),
+      lastCollected: Date.parse(row.last_collected),
+    };
   }
   return {
     code,
     name: town.name,
     createdAt: Date.parse(town.created_at),
-    resources: { ore: Number(town.ore), crops: Number(town.crops), iron: Number(town.iron) },
+    resources: { ...emptyResources(), ...town.res },
     buildings,
-    players: check(m).map((r): Player => {
-      const base = newPlayer(r.user_id, r.name);
-      return { ...base, xp: { ...base.xp, ...r.xp }, tools: { ...base.tools, ...r.tools } };
-    }),
+    farm: tRows.map((r): FarmTile => ({ idx: r.idx, state: r.state, rev: r.rev })),
+    players: check(m).map((r) => normalizePlayer(r.user_id, r.name, r.xp, r.tools)),
     feed: check(f).map((e) => ({ t: Date.parse(e.t), text: e.text })),
   };
 }
 
 /** Calls onChange whenever anything in the town changes. Returns unsubscribe. */
 export function watchTown(code: string, onChange: () => void): () => void {
+  if (DEMO) return () => {};
   const ch = sb.channel(`town:${code}`);
-  for (const table of ['members', 'buildings', 'feed'])
+  for (const table of ['members', 'buildings', 'feed', 'farm_tiles'])
     ch.on('postgres_changes', { event: '*', schema: 'kinstead', table, filter: `town_code=eq.${code}` }, onChange);
   ch.on('postgres_changes', { event: '*', schema: 'kinstead', table: 'towns', filter: `code=eq.${code}` }, onChange);
   ch.subscribe();
   return () => void sb.removeChannel(ch);
 }
 
-// ---------- Actions ----------
+// ---------- Town membership ----------
 
 export async function createTown(townName: string, playerName: string): Promise<string> {
   return check(await sb.rpc('create_town', { town_name: townName, player_name: playerName }));
@@ -114,126 +151,72 @@ export async function joinTown(code: string, playerName: string): Promise<string
   return code;
 }
 
-export async function collect(town: Town, me: Player): Promise<Delta> {
-  const now = new Date();
+// ---------- Server side of each action (given the state *before* the action) ----------
+
+export async function collect(before: Town, me: Player, now: number) {
   let got: Delta = {};
   for (const id of BUILDINGS) {
-    const r = BUILDING_DEFS[id].produces;
-    const amt = pendingProduction(town.buildings[id], id, now.getTime());
-    if (!r || amt <= 0) continue;
-    // Compare-and-set so two players can't collect the same production twice.
-    const rows = check(await sb.from('buildings').update({ last_collected: now.toISOString() })
-      .eq('town_code', town.code).eq('id', id).eq('last_collected', rawCollected.get(`${town.code}:${id}`)!).select('id'));
-    if (rows.length) got = sum(got, { [r]: amt });
+    const p = pendingProduction(before.buildings[id], id, now);
+    if (!Object.keys(p).length) continue;
+    if (DEMO) { got = sumDelta(got, p); continue; }
+    const rows = check(await sb.from('buildings').update({ last_collected: iso(now) })
+      .eq('town_code', before.code).eq('id', id).eq('last_collected', rawCollected.get(`${before.code}:${id}`)!).select('id'));
+    if (rows.length) got = sumDelta(got, p);
   }
-  if (Object.keys(got).length) {
-    await addResources(town.code, got);
-    await log(town.code, `${me.name} collected ${Object.entries(got).map(([r, v]) => `${v} ${r}`).join(', ')}`);
-  }
-  return got;
+  await addRes(before.code, got);
+  if (Object.keys(got).length) await log(before.code, `${me.name} collected ${fmtDelta(got)}`);
 }
 
-export async function playMiniGame(town: Town, me: Player, skill: Skill, tier: number, score: number, mentorId?: string) {
-  const r = miniGameReward(skill, tier, score, me.tools[skill]);
-  if (!(await addResources(town.code, sum(r.resources, neg(r.cost))))) throw new Error('Not enough resources');
-  const level = levelFromXp(me.xp[skill]);
-  const mentor = town.players.find((p) => p.id === mentorId && p.id !== me.id);
-  const mentorMult = mentor ? mentorMultiplier(levelFromXp(mentor.xp[skill]), level) : 1;
-  const xp = Math.floor(r.xp * mentorMult);
-  const newXp = { ...me.xp, [skill]: me.xp[skill] + xp };
-  check(await sb.from('members').update({ xp: newXp }).eq('town_code', town.code).eq('user_id', me.id));
-  const newLevel = levelFromXp(newXp[skill]);
-  if (newLevel > level) await log(town.code, `${me.name} reached ${skill} level ${newLevel} 🎉`);
-  return { gained: r.resources, xp, mentorMult };
-}
-
-export async function upgradeBuilding(town: Town, me: Player, id: BuildingId) {
-  const b = town.buildings[id];
-  if (b.level >= maxBuildingLevel(town, id)) throw new Error('Upgrade the Town Hall first');
+export async function startUpgrade(before: Town, me: Player, id: BuildingId, now: number) {
+  const b = before.buildings[id];
   const cost = upgradeCost(id, b.level);
-  if (!(await addResources(town.code, neg(cost)))) throw new Error('Not enough resources');
-  const now = Date.now();
+  await addRes(before.code, negate(cost));
+  if (DEMO) return;
   const rows = check(await sb.from('buildings')
-    .update({ level: b.level + 1, last_collected: new Date(now).toISOString() })
-    .eq('town_code', town.code).eq('id', id).eq('level', b.level).select('id'));
+    .update({ level: b.level + 1, ready_at: iso(now + buildDurationMs(id, b.level)), last_collected: iso(now) })
+    .eq('town_code', before.code).eq('id', id).eq('level', b.level).select('id'));
   if (!rows.length) {
-    await addResources(town.code, cost); // someone else upgraded first: refund
-    throw new Error('Someone just upgraded it — try again');
+    await addRes(before.code, cost); // someone else started it first: refund
+    throw new Error('Someone else just started that upgrade');
   }
-  // Bank production made at the old rate.
-  const r = BUILDING_DEFS[id].produces;
-  const pending = pendingProduction(b, id, now);
-  if (r && pending > 0) await addResources(town.code, { [r]: pending });
-  await log(town.code, `${me.name} ${b.level === 0 ? 'built' : 'upgraded'} the ${BUILDING_DEFS[id].name} (lv ${b.level + 1}) 🔨`);
+  await addRes(before.code, pendingProduction(b, id, now));
+  const what = b.level === 0 ? `started building the ${BUILDING_DEFS[id].name}` : `started upgrading the ${BUILDING_DEFS[id].name} to lv ${b.level + 1}`;
+  await log(before.code, `${me.name} ${what} 🏗️`);
 }
 
-export async function upgradeTool(town: Town, me: Player, skill: Skill) {
-  if (!(await addResources(town.code, neg(toolCost(me.tools[skill]))))) throw new Error('Not enough resources');
-  const tools = { ...me.tools, [skill]: me.tools[skill] + 1 };
-  check(await sb.from('members').update({ tools }).eq('town_code', town.code).eq('user_id', me.id));
-  await log(town.code, `${me.name} upgraded their ${TOOL_NAMES[skill]} to lv ${tools[skill]}`);
+export async function applyRun(before: Town, me: Player, skill: Skill, r: RunResult, mentorMult: number) {
+  await addRes(before.code, sumDelta(r.gain, negate(r.cost)));
+  const lvl = levelFromXp(me.xp[skill]);
+  const next = { ...me, xp: { ...me.xp, [skill]: me.xp[skill] + Math.floor(r.xp * mentorMult) } };
+  await setXp(before.code, next);
+  const nl = levelFromXp(next.xp[skill]);
+  if (nl > lvl) await log(before.code, `${me.name} reached ${SKILL_ICON[skill]} ${skill} level ${nl} 🎉`);
+}
+
+export async function upgradeTool(before: Town, me: Player, skill: Skill, cost: Delta) {
+  await addRes(before.code, negate(cost));
+  const next = { ...me, tools: { ...me.tools, [skill]: me.tools[skill] + 1 } };
+  await setXp(before.code, next);
+  await log(before.code, `${me.name} upgraded their ${TOOL_NAMES[skill]} to lv ${next.tools[skill]}`);
+}
+
+/** Farm: write a tile if nobody changed it since `oldRev`. Pays `cost` first, refunds on conflict. */
+export async function writeTile(code: string, tile: FarmTile, oldRev: number, cost: Delta = {}) {
+  await addRes(code, negate(cost));
+  if (DEMO) return;
+  const rows = check(await sb.from('farm_tiles').update({ state: tile.state, rev: tile.rev })
+    .eq('town_code', code).eq('idx', tile.idx).eq('rev', oldRev).select('idx'));
+  if (!rows.length) {
+    await addRes(code, cost);
+    throw new Error('Someone else just worked that tile');
+  }
+}
+
+export async function harvestTile(before: Town, me: Player, tile: FarmTile, oldRev: number, r: RunResult) {
+  await writeTile(before.code, tile, oldRev);
+  await applyRun(before, me, 'farming', r, 1);
 }
 
 const KEY_TOWN = 'kinstead.town';
 export const loadTownCode = () => localStorage.getItem(KEY_TOWN);
 export const saveTownCode = (c: string | null) => (c ? localStorage.setItem(KEY_TOWN, c) : localStorage.removeItem(KEY_TOWN));
-
-// ---------- Optimistic local versions (instant UI; server call runs in the background) ----------
-
-function cloneTown(t: Town): Town {
-  return structuredClone(t);
-}
-function applyDelta(t: Town, d: Delta) {
-  for (const [k, v] of Object.entries(d)) t.resources[k as keyof Resources] += v ?? 0;
-}
-function affordOrThrow(t: Town, d: Delta) {
-  for (const [k, v] of Object.entries(d)) if (t.resources[k as keyof Resources] + (v ?? 0) < 0) throw new Error('Not enough resources');
-}
-
-export const local = {
-  collect(town: Town, now = Date.now()): Town {
-    const t = cloneTown(town);
-    for (const id of BUILDINGS) {
-      const r = BUILDING_DEFS[id].produces;
-      const amt = pendingProduction(t.buildings[id], id, now);
-      if (!r || amt <= 0) continue;
-      t.resources[r] += amt;
-      t.buildings[id].lastCollected = now;
-    }
-    return t;
-  },
-  playMiniGame(town: Town, meId: string, skill: Skill, tier: number, score: number, mentorId?: string): Town {
-    const t = cloneTown(town);
-    const me = t.players.find((p) => p.id === meId)!;
-    const r = miniGameReward(skill, tier, score, me.tools[skill]);
-    const d = sum(r.resources, neg(r.cost));
-    affordOrThrow(t, d);
-    applyDelta(t, d);
-    const mentor = t.players.find((p) => p.id === mentorId && p.id !== meId);
-    const mult = mentor ? mentorMultiplier(levelFromXp(mentor.xp[skill]), levelFromXp(me.xp[skill])) : 1;
-    me.xp[skill] += Math.floor(r.xp * mult);
-    return t;
-  },
-  upgradeBuilding(town: Town, id: BuildingId, now = Date.now()): Town {
-    const t = cloneTown(town);
-    const b = t.buildings[id];
-    if (b.level >= maxBuildingLevel(t, id)) throw new Error('Upgrade the Town Hall first');
-    const cost = neg(upgradeCost(id, b.level));
-    affordOrThrow(t, cost);
-    applyDelta(t, cost);
-    const r = BUILDING_DEFS[id].produces;
-    if (r) t.resources[r] += pendingProduction(b, id, now);
-    b.level++;
-    b.lastCollected = now;
-    return t;
-  },
-  upgradeTool(town: Town, meId: string, skill: Skill): Town {
-    const t = cloneTown(town);
-    const me = t.players.find((p) => p.id === meId)!;
-    const cost = neg(toolCost(me.tools[skill]));
-    affordOrThrow(t, cost);
-    applyDelta(t, cost);
-    me.tools[skill]++;
-    return t;
-  },
-};

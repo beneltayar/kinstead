@@ -1,60 +1,51 @@
-// Shared game rules — used by both server (authoritative) and client (display).
+// Shared game rules — all balance lives here. The client is authoritative (friendly game).
 
-export const SKILLS = ['mining', 'farming', 'blacksmithing'] as const;
-export type Skill = (typeof SKILLS)[number];
+// ---------- Resources ----------
 
-export const RESOURCES = ['ore', 'crops', 'iron'] as const;
+export const RESOURCES = ['stone', 'ore', 'gems', 'wheat', 'bars', 'flour', 'gear', 'meals'] as const;
 export type Resource = (typeof RESOURCES)[number];
 export type Resources = Record<Resource, number>;
+export type Delta = Partial<Resources>;
 
-export const BUILDINGS = ['mine', 'farm', 'forge', 'townhall'] as const;
-export type BuildingId = (typeof BUILDINGS)[number];
+export const RES_ICON: Record<Resource, string> = {
+  stone: '🪨', ore: '🟠', gems: '💎', wheat: '🌾', bars: '🧱', flour: '🥣', gear: '⚙️', meals: '🍲',
+};
 
-export interface Building {
-  level: number;
-  lastCollected: number; // ms timestamp
+export const emptyResources = (): Resources =>
+  Object.fromEntries(RESOURCES.map((r) => [r, 0])) as Resources;
+
+export function addDelta(res: Resources, d: Delta, sign = 1) {
+  for (const [k, v] of Object.entries(d)) res[k as Resource] += sign * (v ?? 0);
 }
+export const negate = (d: Delta): Delta =>
+  Object.fromEntries(Object.entries(d).map(([k, v]) => [k, -(v ?? 0)]));
+export const sumDelta = (...ds: Delta[]): Delta => {
+  const out: Delta = {};
+  for (const d of ds) for (const [k, v] of Object.entries(d)) out[k as Resource] = (out[k as Resource] ?? 0) + (v ?? 0);
+  return out;
+};
+export const canAfford = (have: Resources, cost: Delta) =>
+  Object.entries(cost).every(([r, v]) => have[r as Resource] >= (v ?? 0));
+export const fmtDelta = (d: Delta, sign = '') =>
+  Object.entries(d).filter(([, v]) => v).map(([r, v]) => `${sign}${v}${RES_ICON[r as Resource]}`).join(' ');
 
-export interface Player {
-  id: string;
-  name: string;
-  xp: Record<Skill, number>;
-  tools: Record<Skill, number>; // mini-game upgrade level
-}
+// ---------- Skills ----------
 
-export interface FeedEntry {
-  t: number;
-  text: string;
-}
+export const SKILLS = ['mining', 'farming', 'smelting', 'grinding', 'blacksmithing', 'cooking'] as const;
+export type Skill = (typeof SKILLS)[number];
 
-export interface Town {
-  code: string;
-  name: string;
-  createdAt: number;
-  resources: Resources;
-  buildings: Record<BuildingId, Building>;
-  players: Player[];
-  feed: FeedEntry[];
-}
-
-// ---------- Levels ----------
+export const SKILL_ICON: Record<Skill, string> = {
+  mining: '⛏️', farming: '🌾', smelting: '🔥', grinding: '⚙️', blacksmithing: '🔨', cooking: '🍳',
+};
+export const TOOL_NAMES: Record<Skill, string> = {
+  mining: 'Pickaxe', farming: 'Hoe', smelting: 'Bellows', grinding: 'Millstone', blacksmithing: 'Hammer', cooking: 'Pan',
+};
 
 /** Level n requires 50 * (n-1)^2 total xp. */
-export function levelFromXp(xp: number): number {
-  return Math.floor(Math.sqrt(xp / 50)) + 1;
-}
-export function xpForLevel(level: number): number {
-  return 50 * (level - 1) ** 2;
-}
+export const levelFromXp = (xp: number) => Math.floor(Math.sqrt(xp / 50)) + 1;
+export const xpForLevel = (level: number) => 50 * (level - 1) ** 2;
 
-// ---------- Mini-game difficulty tiers ----------
-
-export interface Tier {
-  name: string;
-  minLevel: number;
-  rewardMult: number;
-  xpMult: number;
-}
+export interface Tier { name: string; minLevel: number; rewardMult: number; xpMult: number }
 export const TIERS: Tier[] = [
   { name: 'Novice', minLevel: 1, rewardMult: 1, xpMult: 1 },
   { name: 'Adept', minLevel: 5, rewardMult: 1.8, xpMult: 1.5 },
@@ -62,124 +53,306 @@ export const TIERS: Tier[] = [
   { name: 'Master', minLevel: 20, rewardMult: 5, xpMult: 3 },
 ];
 
-/** Max score a single run can report (anti-silliness cap, per tier). */
-export const MAX_SCORE = 60;
-
-// ---------- Tools (mini-game upgrades) ----------
-
-export const TOOL_NAMES: Record<Skill, string> = {
-  mining: 'Pickaxe',
-  farming: 'Hoe',
-  blacksmithing: 'Hammer',
-};
-export function toolBonus(toolLevel: number): number {
-  return 1 + 0.2 * toolLevel; // +20% yield per tool level
+export const toolBonus = (toolLevel: number) => 1 + 0.2 * toolLevel;
+export function toolCost(toolLevel: number): Delta {
+  if (toolLevel === 0) return { stone: 30, ore: 15 };
+  const m = 1.8 ** (toolLevel - 1);
+  return toolLevel < 3 ? { bars: Math.round(8 * m), stone: Math.round(30 * m) } : { bars: Math.round(8 * m), gear: Math.round(3 * m) };
 }
-export function toolCost(toolLevel: number): Partial<Resources> {
-  const m = Math.round(20 * 1.7 ** toolLevel);
-  return { iron: m, ore: m };
-}
-
-// ---------- Mentoring ----------
 
 /** Mentee xp multiplier from level gap. Same level (or lower mentor) = no bonus. */
 export function mentorMultiplier(mentorLevel: number, menteeLevel: number): number {
   const gap = mentorLevel - menteeLevel;
   if (gap <= 0) return 1;
-  if (gap < 5) return 2; // +100%
-  if (gap < 10) return 3; // +200%
-  return 4; // +300%
+  if (gap < 5) return 2;
+  if (gap < 10) return 3;
+  return 4;
 }
 
-// ---------- Buildings / idle production ----------
+// ---------- Buildings ----------
+
+export const BUILDINGS = ['townhall', 'mine', 'farm', 'smelter', 'mill', 'forge', 'kitchen'] as const;
+export type BuildingId = (typeof BUILDINGS)[number];
 
 export interface BuildingDef {
   name: string;
-  emoji: string;
-  produces?: Resource;
-  perHourPerLevel: number;
-  baseCost: Partial<Resources>;
+  skill?: Skill;
+  /** Town Hall level needed to build it. */
+  requires: number;
+  baseCost: Delta;
+  color: string;
+  blurb: string;
 }
 export const BUILDING_DEFS: Record<BuildingId, BuildingDef> = {
-  mine: { name: 'Mine', emoji: '⛏️', produces: 'ore', perHourPerLevel: 12, baseCost: { ore: 30, crops: 20 } },
-  farm: { name: 'Farm', emoji: '🌾', produces: 'crops', perHourPerLevel: 12, baseCost: { ore: 20, crops: 30 } },
-  forge: { name: 'Forge', emoji: '🔥', produces: 'iron', perHourPerLevel: 4, baseCost: { ore: 60, crops: 30 } },
-  townhall: { name: 'Town Hall', emoji: '🏛️', perHourPerLevel: 0, baseCost: { ore: 80, crops: 80, iron: 30 } },
+  townhall: { name: 'Town Hall', requires: 0, baseCost: { stone: 60, ore: 25, wheat: 40 }, color: '#c98b5a', blurb: 'Upgrade it to unlock new buildings.' },
+  mine: { name: 'Mine', skill: 'mining', requires: 1, baseCost: { stone: 30, wheat: 15 }, color: '#8d8a87', blurb: 'Dig for stone, ore and gems. Miners also dig while you are away.' },
+  farm: { name: 'Farm', skill: 'farming', requires: 1, baseCost: { stone: 20, wheat: 25 }, color: '#d9b44a', blurb: 'One shared field. Till, plant, wait, harvest.' },
+  smelter: { name: 'Smelter', skill: 'smelting', requires: 2, baseCost: { stone: 60, ore: 30 }, color: '#b5523b', blurb: 'Smelt ore into metal bars.' },
+  mill: { name: 'Mill', skill: 'grinding', requires: 2, baseCost: { stone: 40, wheat: 50 }, color: '#e6d3a3', blurb: 'Grind wheat into flour.' },
+  forge: { name: 'Forge', skill: 'blacksmithing', requires: 3, baseCost: { stone: 80, bars: 25 }, color: '#5a5f6b', blurb: 'Hammer bars into gear.' },
+  kitchen: { name: 'Kitchen', skill: 'cooking', requires: 3, baseCost: { stone: 50, flour: 25, wheat: 30 }, color: '#d98a6c', blurb: 'Cook flour and wheat into meals.' },
 };
+export const SKILL_BUILDING = Object.fromEntries(
+  BUILDINGS.filter((b) => BUILDING_DEFS[b].skill).map((b) => [BUILDING_DEFS[b].skill, b]),
+) as Record<Skill, BuildingId>;
 
-/** Storage cap: buildings stop producing after this long uncollected. */
-export const STORAGE_HOURS = 8;
+export const TOWNHALL_MAX = 5;
 
-export function upgradeCost(id: BuildingId, currentLevel: number): Partial<Resources> {
-  const def = BUILDING_DEFS[id];
-  const m = 1.6 ** currentLevel;
-  const out: Partial<Resources> = {};
-  for (const [r, v] of Object.entries(def.baseCost)) out[r as Resource] = Math.round(v! * m);
+export function upgradeCost(id: BuildingId, currentLevel: number): Delta {
+  const m = 1.7 ** currentLevel;
+  const out: Delta = {};
+  for (const [r, v] of Object.entries(BUILDING_DEFS[id].baseCost)) out[r as Resource] = Math.round(v! * m);
+  // Later levels need refined goods, so the whole chain matters.
+  if (currentLevel >= 2) out.bars = (out.bars ?? 0) + Math.round(10 * 1.6 ** (currentLevel - 2));
+  if (currentLevel >= 3) out.gear = (out.gear ?? 0) + Math.round(5 * 1.6 ** (currentLevel - 3));
+  if (currentLevel >= 3) out.meals = (out.meals ?? 0) + Math.round(5 * 1.6 ** (currentLevel - 3));
   return out;
 }
 
-/** Non-townhall buildings can't exceed townhall level + 1. */
-export function maxBuildingLevel(town: Town, id: BuildingId): number {
-  return id === 'townhall' ? Infinity : town.buildings.townhall.level + 1;
+/** Real time to go from currentLevel to currentLevel+1. */
+export function buildDurationMs(id: BuildingId, currentLevel: number): number {
+  const minutes = 2 * 3 ** currentLevel; // 2m, 6m, 18m, 54m, 2.7h, 8h…
+  return minutes * 60_000 * (id === 'townhall' ? 1.5 : 1);
 }
 
-export function pendingProduction(b: Building, id: BuildingId, now: number): number {
-  const def = BUILDING_DEFS[id];
-  if (!def.produces || b.level <= 0) return 0;
-  // Clamp at 0: the UI clock can lag a just-collected timestamp by up to a second.
-  const hours = Math.max(0, Math.min((now - b.lastCollected) / 3_600_000, STORAGE_HOURS));
-  return Math.floor(hours * def.perHourPerLevel * b.level);
+export interface Building {
+  level: number; // target level (includes one under construction)
+  readyAt: number; // ms; construction done when now >= readyAt
+  lastCollected: number; // ms
 }
 
-// ---------- Mini-game rewards ----------
+export const isBuilding = (b: Building, now: number) => now < b.readyAt;
+export const effLevel = (b: Building, now: number) => (isBuilding(b, now) ? b.level - 1 : b.level);
 
-export function miniGameReward(
-  skill: Skill,
-  tierIdx: number,
-  score: number,
-  toolLevel: number,
-): { resources: Partial<Resources>; cost: Partial<Resources>; xp: number } {
-  const tier = TIERS[tierIdx];
-  const s = Math.max(0, Math.min(MAX_SCORE, Math.floor(score)));
-  const amount = Math.floor(s * tier.rewardMult * toolBonus(toolLevel));
-  const xp = Math.floor(s * 2 * tier.xpMult);
-  switch (skill) {
-    case 'mining':
-      return { resources: { ore: amount }, cost: {}, xp };
-    case 'farming':
-      return { resources: { crops: amount }, cost: {}, xp };
-    case 'blacksmithing':
-      // Each good strike turns 2 ore into iron.
-      return { resources: { iron: amount }, cost: { ore: s * 2 }, xp };
+export function isUnlocked(town: Town, id: BuildingId, now: number) {
+  return effLevel(town.buildings.townhall, now) >= BUILDING_DEFS[id].requires;
+}
+export function maxLevel(town: Town, id: BuildingId, now: number) {
+  return id === 'townhall' ? TOWNHALL_MAX : effLevel(town.buildings.townhall, now) + 1;
+}
+
+// ---------- Idle production (mine only for now) ----------
+
+export const STORAGE_HOURS = 8;
+export const IDLE_RATES: Partial<Record<BuildingId, Delta>> = { mine: { stone: 10, ore: 4 } }; // per hour per level
+
+export function pendingProduction(b: Building, id: BuildingId, now: number): Delta {
+  const rates = IDLE_RATES[id];
+  const lvl = effLevel(b, now);
+  if (!rates || lvl <= 0) return {};
+  // A brand-new building only produces once construction finishes.
+  const from = b.level === 1 ? Math.max(b.lastCollected, b.readyAt) : b.lastCollected;
+  const hours = Math.max(0, Math.min((now - from) / 3_600_000, STORAGE_HOURS));
+  const out: Delta = {};
+  for (const [r, v] of Object.entries(rates)) {
+    const amt = Math.floor(hours * v! * lvl);
+    if (amt > 0) out[r as Resource] = amt;
   }
+  return out;
 }
 
-export function canAfford(have: Resources, cost: Partial<Resources>): boolean {
-  return Object.entries(cost).every(([r, v]) => have[r as Resource] >= (v ?? 0));
+// ---------- Crafting skills (converter mini-games) ----------
+
+export interface Recipe { input: Delta; output: Delta }
+export const RECIPES: Partial<Record<Skill, Recipe>> = {
+  smelting: { input: { ore: 2 }, output: { bars: 1 } },
+  grinding: { input: { wheat: 2 }, output: { flour: 1 } },
+  blacksmithing: { input: { bars: 2 }, output: { gear: 1 } },
+  cooking: { input: { flour: 1, wheat: 1 }, output: { meals: 1 } },
+};
+export function maxCrafts(res: Resources, recipe: Recipe) {
+  return Math.min(...Object.entries(recipe.input).map(([r, v]) => Math.floor(res[r as Resource] / v!)));
 }
 
-export function newTown(code: string, name: string, now: number): Town {
+export interface RunResult { gain: Delta; cost: Delta; xp: number }
+
+/** Successful crafts → result, with tier and tool bonuses on output. */
+export function craftResult(skill: Skill, tierIdx: number, successes: number, toolLevel: number): RunResult {
+  const recipe = RECIPES[skill]!;
+  const tier = TIERS[tierIdx];
+  const cost: Delta = {};
+  for (const [r, v] of Object.entries(recipe.input)) cost[r as Resource] = v! * successes;
+  const gain: Delta = {};
+  for (const [r, v] of Object.entries(recipe.output))
+    gain[r as Resource] = Math.floor(v! * successes * tier.rewardMult * toolBonus(toolLevel));
+  return { gain, cost, xp: Math.floor(successes * 6 * tier.xpMult) };
+}
+
+// ---------- Farm ----------
+
+export const FARM_COLS = 6;
+export const FARM_ROWS = 4;
+export const FARM_TILES = FARM_COLS * FARM_ROWS;
+/** Usable tiles by farm level. */
+export const farmSize = (farmLevel: number) => Math.min(FARM_TILES, 4 + farmLevel * 4);
+
+export type TileState =
+  | { s: 'wild' }
+  | { s: 'tilling'; until: number; by: string }
+  | { s: 'tilled' }
+  | { s: 'growing'; seed: SeedId; planted: number; until: number; fert?: boolean };
+export interface FarmTile { idx: number; state: TileState; rev: number }
+
+export type SeedId = 'wheat' | 'barley' | 'golden';
+export interface SeedDef { name: string; minLevel: number; growMs: number; yield: number; cost: Delta; icon: string }
+export const SEEDS: Record<SeedId, SeedDef> = {
+  wheat: { name: 'Wheat', minLevel: 1, growMs: 10 * 60_000, yield: 6, cost: {}, icon: '🌾' },
+  barley: { name: 'Barley', minLevel: 5, growMs: 45 * 60_000, yield: 30, cost: { wheat: 4 }, icon: '🌿' },
+  golden: { name: 'Golden wheat', minLevel: 10, growMs: 3 * 3_600_000, yield: 120, cost: { wheat: 15, gems: 1 }, icon: '✨' },
+};
+export const FERTILIZER_LEVEL = 3;
+export const FERTILIZER_COST: Delta = { flour: 2 };
+
+/** Time to till a tile: faster with skill and hoe. */
+export const tillMs = (farmingLevel: number, hoe: number) =>
+  Math.round(60_000 / (1 + 0.08 * (farmingLevel - 1) + 0.3 * hoe));
+/** Tiles one player can till at once. */
+export const workSlots = (farmingLevel: number) => 1 + Math.floor(farmingLevel / 5);
+
+/** Effective view of a tile at time `now` (tilling finished → tilled). */
+export function tileView(t: TileState, now: number): TileState & { ripe?: boolean } {
+  if (t.s === 'tilling' && now >= t.until) return { s: 'tilled' };
+  if (t.s === 'growing') return { ...t, ripe: now >= t.until };
+  return t;
+}
+
+export function harvestResult(seed: SeedId, farmingLevel: number, hoe: number): RunResult {
+  const def = SEEDS[seed];
   return {
-    code,
-    name,
-    createdAt: now,
-    resources: { ore: 0, crops: 0, iron: 0 },
-    buildings: {
-      mine: { level: 1, lastCollected: now },
-      farm: { level: 1, lastCollected: now },
-      forge: { level: 0, lastCollected: now },
-      townhall: { level: 1, lastCollected: now },
-    },
-    players: [],
-    feed: [],
+    gain: { wheat: Math.floor(def.yield * (1 + 0.05 * (farmingLevel - 1)) * toolBonus(hoe)) },
+    cost: {},
+    xp: Math.round(def.growMs / 60_000) * 2 + 5,
   };
 }
 
-export function newPlayer(id: string, name: string): Player {
-  return {
-    id,
-    name,
-    xp: { mining: 0, farming: 0, blacksmithing: 0 },
-    tools: { mining: 0, farming: 0, blacksmithing: 0 },
-  };
+// ---------- Mining (dig-down) ----------
+
+export const MINE_LOOT = { stone: 1, ore: 1, gems: 1 }; // per tile, before multipliers
+export const pickaxeEnergy = (pick: number, miningLevel: number) => 40 + pick * 8 + miningLevel * 2;
+export const pickaxePower = (pick: number) => 1 + Math.floor(pick / 2);
+
+// ---------- Town ----------
+
+export interface Player {
+  id: string;
+  name: string;
+  xp: Record<Skill, number>;
+  tools: Record<Skill, number>;
 }
+export interface FeedEntry { t: number; text: string }
+
+export interface Town {
+  code: string;
+  name: string;
+  createdAt: number;
+  resources: Resources;
+  buildings: Record<BuildingId, Building>;
+  farm: FarmTile[];
+  players: Player[];
+  feed: FeedEntry[];
+}
+
+const zeroSkills = () => Object.fromEntries(SKILLS.map((s) => [s, 0])) as Record<Skill, number>;
+export function normalizePlayer(id: string, name: string, xp: object, tools: object): Player {
+  return { id, name, xp: { ...zeroSkills(), ...xp }, tools: { ...zeroSkills(), ...tools } };
+}
+
+// ---------- Pure actions (used for instant local updates) ----------
+
+function clone(t: Town): Town { return structuredClone(t); }
+function pay(t: Town, d: Delta) {
+  if (!canAfford(t.resources, d)) throw new Error('Not enough resources');
+  addDelta(t.resources, d, -1);
+}
+
+export const actions = {
+  collect(town: Town, now: number): { town: Town; got: Delta } {
+    const t = clone(town);
+    let got: Delta = {};
+    for (const id of BUILDINGS) {
+      const p = pendingProduction(t.buildings[id], id, now);
+      if (!Object.keys(p).length) continue;
+      got = sumDelta(got, p);
+      t.buildings[id].lastCollected = now;
+    }
+    addDelta(t.resources, got);
+    return { town: t, got };
+  },
+
+  startUpgrade(town: Town, id: BuildingId, now: number): Town {
+    const t = clone(town);
+    const b = t.buildings[id];
+    if (isBuilding(b, now)) throw new Error('Already under construction');
+    if (!isUnlocked(t, id, now)) throw new Error(`Needs Town Hall level ${BUILDING_DEFS[id].requires}`);
+    if (b.level >= maxLevel(t, id, now)) throw new Error(id === 'townhall' ? 'Max level' : 'Upgrade the Town Hall first');
+    pay(t, upgradeCost(id, b.level));
+    addDelta(t.resources, pendingProduction(b, id, now)); // bank idle output at old rate
+    b.lastCollected = now;
+    b.readyAt = now + buildDurationMs(id, b.level);
+    b.level++;
+    return t;
+  },
+
+  applyRun(town: Town, meId: string, skill: Skill, r: RunResult, mentorMult: number): Town {
+    const t = clone(town);
+    pay(t, r.cost);
+    addDelta(t.resources, r.gain);
+    t.players.find((p) => p.id === meId)!.xp[skill] += Math.floor(r.xp * mentorMult);
+    return t;
+  },
+
+  upgradeTool(town: Town, meId: string, skill: Skill): Town {
+    const t = clone(town);
+    const me = t.players.find((p) => p.id === meId)!;
+    pay(t, toolCost(me.tools[skill]));
+    me.tools[skill]++;
+    return t;
+  },
+
+  // Farm — each returns the new town and the tile that changed.
+  till(town: Town, me: Player, idx: number, now: number) {
+    const t = clone(town);
+    const tile = t.farm[idx];
+    if (tileView(tile.state, now).s !== 'wild') throw new Error('Tile is not wild');
+    const lvl = levelFromXp(me.xp.farming);
+    const busy = t.farm.filter((f) => f.state.s === 'tilling' && f.state.by === me.id && now < f.state.until).length;
+    if (busy >= workSlots(lvl)) throw new Error(`You can work ${workSlots(lvl)} tile(s) at once`);
+    tile.state = { s: 'tilling', until: now + tillMs(lvl, me.tools.farming), by: me.id };
+    tile.rev++;
+    return { town: t, tile };
+  },
+  plant(town: Town, me: Player, idx: number, seed: SeedId, now: number) {
+    const t = clone(town);
+    const tile = t.farm[idx];
+    const def = SEEDS[seed];
+    if (tileView(tile.state, now).s !== 'tilled') throw new Error('Till the tile first');
+    if (levelFromXp(me.xp.farming) < def.minLevel) throw new Error(`Needs farming level ${def.minLevel}`);
+    pay(t, def.cost);
+    tile.state = { s: 'growing', seed, planted: now, until: now + def.growMs };
+    tile.rev++;
+    return { town: t, tile, cost: def.cost };
+  },
+  fertilize(town: Town, me: Player, idx: number, now: number) {
+    const t = clone(town);
+    const tile = t.farm[idx];
+    const st = tile.state;
+    if (st.s !== 'growing' || st.fert || now >= st.until) throw new Error('Nothing to fertilize');
+    if (levelFromXp(me.xp.farming) < FERTILIZER_LEVEL) throw new Error(`Needs farming level ${FERTILIZER_LEVEL}`);
+    pay(t, FERTILIZER_COST);
+    tile.state = { ...st, fert: true, until: now + Math.round((st.until - now) / 2) };
+    tile.rev++;
+    return { town: t, tile, cost: FERTILIZER_COST };
+  },
+  harvest(town: Town, me: Player, idx: number, now: number) {
+    const t = clone(town);
+    const tile = t.farm[idx];
+    const st = tile.state;
+    if (st.s !== 'growing' || now < st.until) throw new Error('Not ripe yet');
+    const r = harvestResult(st.seed, levelFromXp(me.xp.farming), me.tools.farming);
+    addDelta(t.resources, r.gain);
+    t.players.find((p) => p.id === me.id)!.xp.farming += r.xp;
+    tile.state = { s: 'tilled' };
+    tile.rev++;
+    return { town: t, tile, result: r };
+  },
+};
