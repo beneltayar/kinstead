@@ -1,9 +1,25 @@
 // 2.5D isometric town map drawn in SVG. Click a building to enter it.
 import {
-  BUILDINGS, BUILDING_DEFS, effLevel, isBuilding, isUnlocked, pendingProduction, fmtDelta,
+  BUILDINGS, BUILDING_DEFS, effLevel, isBuilding, isUnlocked, pendingProduction, fmtDelta, farmSize, tileView, terrainAt, TERRAIN,
+  type Town, type Player,
   type BuildingId,
 } from '../../shared/game.ts';
 import type { Ctx } from './App.tsx';
+
+/** What the shared field needs right now, as icon+count chips for the map banner. */
+function farmNeeds(town: Town, me: Player, now: number): string {
+  const size = farmSize(effLevel(town.buildings.farm, now));
+  let ripe = 0, dry = 0, empty = 0, wild = 0;
+  for (const f of town.farm) {
+    if (f.idx >= size) continue;
+    const v = tileView(f.state, now, f.idx, town.code);
+    if (v.s === 'growing' && v.ripe) ripe++;
+    else if ((v.s === 'growing' || v.s === 'tilled') && !v.wet) dry++;
+    if (v.s === 'tilled') empty++;
+    if (v.s === 'wild' && me.tools.farming >= TERRAIN[terrainAt(f.idx)].hoe) wild++;
+  }
+  return [ripe && `🧺${ripe}`, dry && `💧${dry}`, empty && `🌱${empty}`, wild && `⛏️${wild}`].filter(Boolean).join(' ');
+}
 
 const TW = 96; // tile width
 const TH = 48; // tile height
@@ -117,7 +133,7 @@ function Scaffold() {
 }
 
 export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) => void }) {
-  const { town, now } = ctx;
+  const { town, now, me } = ctx;
   const order = [...BUILDINGS].sort((a, b) => PLOTS[a][0] + PLOTS[a][1] - (PLOTS[b][0] + PLOTS[b][1]));
   const minX = iso(0, N).x - TW / 2, maxX = iso(N, 0).x + TW / 2;
 
@@ -149,7 +165,7 @@ export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) =>
           const lvl = effLevel(b, now);
           const building = isBuilding(b, now);
           const unlocked = isUnlocked(town, id, now);
-          const pending = fmtDelta(pendingProduction(b, id, now), '+');
+          const pending = id === 'farm' && lvl > 0 ? farmNeeds(town, me, now) : fmtDelta(pendingProduction(b, id, now), '+');
           const def = BUILDING_DEFS[id];
           return (
             <g key={id} transform={`translate(${p.x} ${p.y})`} className="plot" onClick={() => onOpen(id)}>
@@ -176,7 +192,7 @@ export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) =>
               )}
               {!building && pending && (
                 <g transform="translate(0 -62)"><g className="bubble">
-                  <rect x="-34" y="-12" width="68" height="20" rx="10" fill="#4f8a3c" />
+                  <rect x={-Math.max(34, pending.length * 4)} y="-12" width={Math.max(68, pending.length * 8)} height="20" rx="10" fill={id === 'farm' ? '#3d6e9e' : '#4f8a3c'} />
                   <text textAnchor="middle" fontSize="11" fill="white">{pending}</text>
                 </g></g>
               )}

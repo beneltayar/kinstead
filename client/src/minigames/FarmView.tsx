@@ -85,11 +85,12 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
   const working = town.farm.filter((f) => f.state.s === 'tilling' && f.state.by === me.id && now < f.state.until).length;
 
   return (
-    <div className="card">
+    <div className={`card field-card ${raining ? 'raining' : ''}`}>
+      {raining && <div className="rainfx" aria-hidden>{Array.from({ length: 40 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i * 0.137) % 1}s`, animationDuration: `${0.6 + ((i * 7) % 5) / 10}s` }} />)}</div>}
       <div className="row">
         <h3>🌾 The field</h3>
         <span className={`weather ${raining ? 'rain' : ''}`}>
-          {raining ? `🌧️ Raining · stops in ${fmtDur(weatherIn)}` : `☀️ Dry · rain in ${fmtDur(weatherIn)}`}
+          {raining ? `🌧️ Raining${perkLevel('clouds', me) ? ` · stops in ${fmtDur(weatherIn)}` : ''}` : `☀️ Dry${perkLevel('forecast', me) ? ` · rain in ${fmtDur(weatherIn)}` : ''}`}
         </span>
         <small>working {working}/{workSlots(lvl)} tiles · watering lasts {fmtDur(wateringMs(perkLevel('can', me)))}</small>
         <button disabled={!dry.length} onClick={waterAll}>💧 Water all ({dry.length})</button>

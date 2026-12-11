@@ -345,17 +345,23 @@ export const ENERGY_PER_SWING = 0.7;
 
 // ---------- Perks: grow with skill XP (no cost) ----------
 
-export const PERKS = ['swing', 'stride', 'can'] as const;
+export const PERKS = ['swing', 'stride', 'can', 'forecast', 'clouds'] as const;
 export type PerkId = (typeof PERKS)[number];
 export const PERK_DEFS: Record<PerkId, { name: string; icon: string; skill: Skill; blurb: string }> = {
   swing: { name: 'Swing speed', icon: '💪', skill: 'mining', blurb: 'Faster pickaxe swings' },
   stride: { name: 'Footwork', icon: '🥾', skill: 'mining', blurb: 'Faster steps in the mine' },
   can: { name: 'Watering', icon: '🚿', skill: 'farming', blurb: 'Watered soil stays wet longer' },
+  forecast: { name: 'Weather sense', icon: '🌤️', skill: 'farming', blurb: 'Know when the next rain comes' },
+  clouds: { name: 'Cloud reading', icon: '☁️', skill: 'farming', blurb: 'Know when the current rain ends' },
 };
+/** One-time perks: unlock once, no further levels. */
+export const ONE_SHOT_PERKS: PerkId[] = ['forecast', 'clouds'];
 /** Human-readable effect of a perk at a level, for the upgrade button. */
 export function perkEffect(k: PerkId, lvl: number): string {
   if (k === 'swing') return `${swingCooldownMs(lvl)}ms swings`;
   if (k === 'stride') return `${moveCooldownMs(lvl)}ms steps`;
+  if (k === 'forecast') return lvl ? 'see when rain starts' : 'rain start unknown';
+  if (k === 'clouds') return lvl ? 'see when rain stops' : 'rain end unknown';
   const sec = wateringMs(lvl) / 1000;
   return sec < 60 ? `${sec}s wet` : sec % 60 ? `${Math.floor(sec / 60)}m ${Math.round(sec % 60)}s wet` : `${sec / 60}m wet`;
 }
@@ -367,6 +373,8 @@ const PERK_PACE: Record<PerkId, { first: number; every: number }> = {
   swing: { first: 2, every: 2 },
   stride: { first: 3, every: 2 },
   can: { first: 2, every: 2 },
+  forecast: { first: 4, every: 1e9 },
+  clouds: { first: 7, every: 1e9 },
 };
 export function perkLevel(k: PerkId, p: Player): number {
   const lvl = levelFromXp(p.xp[PERK_DEFS[k].skill]);

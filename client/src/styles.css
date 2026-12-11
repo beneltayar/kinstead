@@ -139,3 +139,10 @@ button:disabled, button.secondary:disabled, .seed:disabled, .seed.on:disabled {
 .badge { background: var(--accent); color: white; font-size: 0.75rem; font-weight: 700; padding: 0.1rem 0.5rem; border-radius: 999px; }
 .xpbar.thin { height: 6px; }
 .xpbar.thin > div { background: linear-gradient(90deg, #c0713a, #e9a15e); }
+
+/* Rain over the field */
+.field-card { position: relative; overflow: hidden; }
+.field-card.raining { background: linear-gradient(#e6ecf0, #fffaf2 40%); }
+.rainfx { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.rainfx i { position: absolute; top: -20px; width: 2px; height: 16px; border-radius: 2px; background: linear-gradient(transparent, #6fa3c7cc); animation: rainfall linear infinite; }
+@keyframes rainfall { to { transform: translate(-30px, 900px); } }

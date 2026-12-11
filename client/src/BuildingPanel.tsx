@@ -3,7 +3,7 @@ import { useState } from 'react';
 import {
   BUILDING_DEFS, RECIPES, SKILL_ICON, TIERS, TOOL_NAMES, actions, buildDurationMs, canAfford, effLevel, fmtDelta,
   isBuilding, isUnlocked, levelFromXp, maxCrafts, maxLevel, bestMentor, pendingProduction, toolBonus, toolCost,
-  upgradeCost, xpForLevel, craftResult, PERKS, PERK_DEFS, perkEffect, perkLevel, perkNextAt, perkUnlockLevel, mineDepth, TOOL_CURRENCIES, RES_ICON, type BuildingId, type RunResult, type Skill,
+  upgradeCost, xpForLevel, craftResult, PERKS, PERK_DEFS, perkEffect, perkLevel, perkNextAt, perkUnlockLevel, ONE_SHOT_PERKS, mineDepth, TOOL_CURRENCIES, RES_ICON, type BuildingId, type RunResult, type Skill,
 } from '../../shared/game.ts';
 import * as api from './api.ts';
 import type { Ctx } from './App.tsx';
@@ -183,10 +183,12 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
                     <div key={k} className="perk">
                       <div className="perk-head">
                         <span>{d.icon} <b>{d.name}</b></span>
-                        <span className="badge">Lv {lv}</span>
+                        <span className="badge">{ONE_SHOT_PERKS.includes(k) ? (lv ? 'Unlocked' : 'Locked') : `Lv ${lv}`}</span>
                       </div>
                       <div className="xpbar thin"><div style={{ width: `${pctP}%` }} /></div>
-                      <small>{perkEffect(k, lv)} → <b>{perkEffect(k, lv + 1)}</b> at {skill} lv {nextAt}</small>
+                      <small>{ONE_SHOT_PERKS.includes(k)
+                        ? (lv ? <>✅ {d.blurb}</> : <>🔒 {d.blurb} — unlocks at {skill} lv {perkUnlockLevel(k, 1)}</>)
+                        : <>{perkEffect(k, lv)} → <b>{perkEffect(k, lv + 1)}</b> at {skill} lv {nextAt}</>}</small>
                     </div>
                   );
                 })}
