@@ -100,9 +100,10 @@ function TownView({ code, userId, onLeave }: { code: string; userId: string; onL
     const unwatch = api.watchTown(code, refresh);
     const poll = setInterval(refresh, 60_000); // fallback if realtime drops
     const tick = setInterval(() => setTick((n) => n + 1), 1000); // re-render timers
-    const onFocus = () => refresh();
-    window.addEventListener('focus', onFocus);
-    return () => { unwatch(); clearInterval(poll); clearInterval(tick); window.removeEventListener('focus', onFocus); };
+    // phones suspend background tabs: refresh when the app comes back
+    const onShow = () => { if (document.visibilityState === 'visible') refresh(); };
+    document.addEventListener('visibilitychange', onShow);
+    return () => { unwatch(); clearInterval(poll); clearInterval(tick); document.removeEventListener('visibilitychange', onShow); };
   }, [code, refresh]);
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3000); };
