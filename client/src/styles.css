@@ -217,4 +217,5 @@ button.small { padding: 0.25rem 0.55rem; font-size: 0.8rem; }
   .mine-play { flex-direction: row; justify-content: center; }
   .mine-canvas { width: auto; height: calc(100svh - 135px); }
   .thermo { height: 140px; }
+  .goals { max-height: 40svh; overflow-y: auto; }
 }
