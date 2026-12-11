@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { NoInputs, type CraftProps } from './common.tsx';
+import { NoInputs, Pop, Summary, type CraftProps, type Feedback } from './common.tsx';
 import { COOKING } from '../../../shared/game.ts';
 
-const SECONDS = COOKING.seconds;
 const INGREDIENTS = ['🥣', '🌾', '🧂', '🧈', '🥚', '🧅'];
 
-/** Memorize the order, then add the ingredients in that order. */
+/** Memorize the order, then add the ingredients in that order. Quick, clean meals count double. */
 export function Cooking({ tier, max, onDone }: CraftProps) {
   const len = COOKING.length(tier);
   const pool = INGREDIENTS.slice(0, 4 + Math.min(2, tier));
@@ -13,48 +12,48 @@ export function Cooking({ tier, max, onDone }: CraftProps) {
   const [order, setOrder] = useState(newOrder);
   const [shown, setShown] = useState(true);
   const [step, setStep] = useState(0);
-  const [meals, setMeals] = useState(0);
-  const [left, setLeft] = useState(SECONDS);
-  const [msg, setMsg] = useState('');
-  const done = useRef(false);
-  const mealsRef = useRef(0);
+  const [left, setLeft] = useState(COOKING.seconds);
+  const [fb, setFb] = useState<Feedback | null>(null);
+  const st = useRef({ meals: 0, combo: 0, best: 0, perfects: 0, hiddenAt: 0, n: 0 });
+  const s = st.current;
+  const over = left <= 0 || s.meals >= max;
 
   useEffect(() => {
-    if (max === 0) return;
+    if (max === 0 || over) return;
     const id = setInterval(() => setLeft((l) => l - 1), 1000);
     return () => clearInterval(id);
-  }, [max]);
-  useEffect(() => {
-    if (!done.current && max > 0 && (left <= 0 || mealsRef.current >= max)) { done.current = true; onDone(mealsRef.current); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [left, meals]);
+  }, [max, over]);
   useEffect(() => {
     if (!shown) return;
-    const id = setTimeout(() => setShown(false), 1200 + len * 350);
+    const id = setTimeout(() => { setShown(false); s.hiddenAt = performance.now(); }, 1200 + len * 350);
     return () => clearTimeout(id);
-  }, [shown, len]);
+  }, [shown, len, s]);
 
   if (max === 0) return <NoInputs onDone={onDone} />;
+  if (over) return <Summary made={s.meals} max={max} unit="meals" perfects={s.perfects} best={s.best} onDone={onDone} />;
 
+  const next = (f: Omit<Feedback, 'n'>) => { setFb({ ...f, n: ++s.n }); setOrder(newOrder()); setStep(0); setShown(true); };
   const add = (ing: string) => {
     if (shown) return;
-    if (ing !== order[step]) { setMsg('Oops — burnt! New recipe.'); setOrder(newOrder()); setStep(0); setShown(true); return; }
-    if (step + 1 === len) {
-      mealsRef.current++; setMeals(mealsRef.current); setMsg('Delicious! 🍲');
-      setOrder(newOrder()); setStep(0); setShown(true);
-    } else setStep(step + 1);
+    if (ing !== order[step]) { s.combo = 0; return next({ kind: 'miss', text: 'Oops — burnt! New recipe.' }); }
+    if (step + 1 < len) return setStep(step + 1);
+    const quick = (performance.now() - s.hiddenAt) / 1000 <= len * COOKING.perfectSecsPerItem;
+    s.meals = Math.min(max, s.meals + (quick ? 2 : 1));
+    s.best = Math.max(s.best, ++s.combo);
+    if (quick) s.perfects++;
+    next(quick ? { kind: 'perfect', text: 'Chef’s kiss! +2 🍲' } : { kind: 'good', text: 'Delicious! +1 🍲' });
   };
 
   return (
     <div className="game">
-      <div className="game-hud">⏱ {Math.max(0, left)}s · 🍲 {meals}/{max} meals</div>
+      <div className="game-hud">⏱ {left}s · 🍲 {s.meals}/{max} meals {s.combo >= 2 && <span className="combo">🔥×{s.combo}</span>}</div>
       <div className="recipe">
         {order.map((o, i) => <span key={i} className={i < step ? 'done' : ''}>{shown || i < step ? o : '❔'}</span>)}
       </div>
       <div className="pantry">
         {pool.map((ing) => <button key={ing} className="tile" disabled={shown} onClick={() => add(ing)}>{ing}</button>)}
       </div>
-      <p className="hint">{msg || (shown ? 'Memorize the recipe…' : 'Add the ingredients in order.')}</p>
+      <Pop fb={fb} idle={shown ? 'Memorize the recipe…' : 'Add the ingredients in order — fast for double.'} />
     </div>
   );
 }

@@ -16,16 +16,16 @@ export interface ProjectDef {
 }
 export const PROJECTS: Record<ProjectId, ProjectDef> = {
   well: { name: 'Village well', icon: '⛲', townhall: 2, blurb: 'Fresh water for the fields.', reward: 'Watering lasts 25% longer for everyone',
-    needs: { stone: 600, ore: 150, coins: 60, wood: 10 }, mods: [{ stat: 'wateringMs', mult: 1.25 }] },
+    needs: { stone: 600, ore: 150, coins: 150, wood: 10 }, mods: [{ stat: 'wateringMs', mult: 1.25 }] },
   lanterns: { name: "Miners' lanterns", icon: '🏮', townhall: 2, blurb: 'Light the shafts so miners breathe easier.', reward: '+15 max energy underground for everyone',
-    needs: { ore: 300, bars: 40, coins: 80, nugget: 6 }, mods: [{ stat: 'maxEnergy', add: 15 }] },
+    needs: { ore: 300, bars: 40, coins: 300, nugget: 6 }, mods: [{ stat: 'maxEnergy', add: 15 }] },
   exchange: { name: 'Seed exchange', icon: '🌻', townhall: 3, blurb: 'Farmers trade their best seeds.', reward: 'Harvests return a seed 90% of the time (was 70%)',
-    needs: { wheat: 1500, coins: 150, fiber: 20 } },
+    needs: { wheat: 1500, coins: 1000, fiber: 20 } },
   statue: { name: 'Founders statue', icon: '🗿', townhall: 4, blurb: 'A monument to everyone who built the town.', reward: '+10% xp in every skill for everyone',
-    needs: { stone: 4000, bars: 300, gear: 100, coins: 500, shard: 10 },
+    needs: { stone: 4000, bars: 300, gear: 100, coins: 4000, shard: 10 },
     mods: (['mining', 'farming', 'smelting', 'grinding', 'blacksmithing', 'cooking'] as const).map((s) => ({ stat: `xp.${s}` as const, mult: 1.1 })) },
   bridge: { name: 'Great bridge', icon: '🌉', townhall: 5, blurb: 'Open the road to the world.', reward: '+15% yield in every skill for everyone',
-    needs: { stone: 12000, bars: 800, gear: 400, meals: 300, coins: 2000, shard: 25 },
+    needs: { stone: 12000, bars: 800, gear: 400, meals: 300, coins: 15000, shard: 25 },
     mods: (['mining', 'farming', 'smelting', 'grinding', 'blacksmithing', 'cooking'] as const).map((s) => ({ stat: `yield.${s}` as const, mult: 1.15 })) },
 };
 export const PROJECT_IDS = Object.keys(PROJECTS) as ProjectId[];

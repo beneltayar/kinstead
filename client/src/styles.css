@@ -41,8 +41,19 @@ input, select { padding: 0.5em; border: 1px solid #d8c8b3; border-radius: 8px; f
 .topbar .resources { display: flex; gap: 0.8rem; font-weight: 600; flex-wrap: wrap; }
 .topbar .spacer { flex: 1; }
 .topbar .code { color: var(--muted); font-family: monospace; }
-.map-wrap { flex: 1; display: flex; justify-content: center; align-items: center; background: radial-gradient(circle at 50% 40%, #cfe7f5, #a9d2b0 70%); overflow: auto; }
+.map-area { flex: 1; position: relative; display: flex; flex-direction: column; }
+.map-wrap { flex: 1; display: flex; justify-content: center; align-items: center; background: radial-gradient(circle at 50% 40%, #cfe7f5, #a9d2b0 70%); overflow: auto; position: relative; }
 .map { width: min(100vw, 1000px); height: auto; max-height: calc(100vh - 52px); }
+@media (max-width: 600px) {
+  /* phones: one-line scrolling resources, compact goals, a bigger map you can pan */
+  .topbar { gap: 0.4rem; padding: 0.35rem 0.5rem; font-size: 0.85rem; }
+  .topbar .resources { flex-wrap: nowrap; overflow-x: auto; gap: 0.6rem; max-width: 100%; order: 3; flex-basis: 100%; }
+  .topbar .code { display: none; }
+  .map-wrap { display: block; }
+  .map { width: 170vw; max-height: none; }
+  .goals { position: static; margin: 0.4rem; max-width: none; }
+  .goal { font-size: 0.75rem; padding: 0.25rem 0.5rem; }
+}
 .plot { cursor: pointer; }
 .plot:hover { filter: brightness(1.08) drop-shadow(0 0 6px #fff8); }
 .spin { animation: spin 6s linear infinite; transform-box: fill-box; transform-origin: center; }
@@ -160,7 +171,6 @@ button.small { padding: 0.25rem 0.55rem; font-size: 0.8rem; }
 .need { display: flex; justify-content: space-between; align-items: center; gap: 0.3rem; }
 
 /* Goals on the map */
-.map-wrap { position: relative; }
 .goals { position: absolute; top: 0.5rem; left: 0.5rem; z-index: 3; display: flex; flex-direction: column; gap: 0.3rem; max-width: min(340px, 70vw); }
 .goal { display: flex; gap: 0.5rem; align-items: center; text-align: left; background: #fffaf2ee; color: #3b2f24; padding: 0.35rem 0.6rem; border-radius: 10px; box-shadow: 0 1px 4px #0002; font-size: 0.82rem; }
 .goal:disabled { background: #fffaf2ee; color: #3b2f24; cursor: default; }
@@ -170,3 +180,15 @@ button.small { padding: 0.25rem 0.55rem; font-size: 0.8rem; }
 .goal-text { display: flex; flex-direction: column; gap: 0.2rem; flex: 1; }
 .goal-bar { display: block; height: 4px; background: #e9dfd0; border-radius: 2px; overflow: hidden; }
 .goal-bar > span { display: block; height: 100%; background: #c0713a; }
+
+/* crafting games */
+.zone-core { position: absolute; top: 0; bottom: 0; transform: translateX(-50%); background: #ffe08a; box-shadow: 0 0 10px #ffe08a; }
+.tzone.core { background: #ffe08a99; }
+.combo { color: #e0752d; }
+.pop { font-weight: 700; animation: pop 0.35s ease-out; }
+.pop.perfect { color: #d79b00; font-size: 1.15rem; }
+.pop.good { color: #4c8a3a; }
+.pop.miss { color: #b3473a; }
+@keyframes pop { from { transform: scale(1.5); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
+.craft-summary .big-num { font-size: 2.6rem; font-weight: 800; }
+.craft-summary .big-num small { font-size: 1rem; color: var(--muted); }

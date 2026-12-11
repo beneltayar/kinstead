@@ -153,7 +153,7 @@ export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) =>
 
   const gs = goals(town, me, now);
   return (
-    <div className="map-wrap">
+    <div className="map-area">
       <div className="goals">
         {gs.map((g, i) => (
           <button key={i} className={`goal ${g.kind}`} onClick={() => g.open && onOpen(g.open as BuildingId)} disabled={!g.open}>
@@ -162,6 +162,7 @@ export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) =>
           </button>
         ))}
       </div>
+      <div className="map-wrap">
       <svg className="map" viewBox={`${minX} -120 ${maxX - minX} ${N * TH + 160}`}>
         {/* ground */}
         {[...Array(N * N).keys()].map((i) => {
@@ -241,6 +242,7 @@ export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) =>
           );
         })}
       </svg>
+      </div>
     </div>
   );
 }

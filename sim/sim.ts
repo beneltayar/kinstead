@@ -7,7 +7,7 @@ import {
   BUILDINGS, BUILDING_DEFS, FARM_TILES, RECIPES, SEEDS, SKILLS, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN, TIERS,
   actions, bestMentor, canAfford, craftResult, effLevel, emptyResources, farmSize, fmtDelta, isBuilding, isUnlocked,
   levelFromXp, maxCrafts, maxLevel, mineDepth, normalizePlayer, stats, CRAFT_RUN, SKILL_BUILDING, TOOL_SKILLS, SLOTS, CRAFTS, BAG_SLOTS, inv, item, fits, forageLeft, soilGrade, terrainAt, tileView, toolCost,
-  upgradeCost, workSlots,
+  upgradeCost, workSlots, PROJECTS, PROJECT_IDS, isDone, isResource, projectOf,
   type BuildingId, type Delta, type Player, type RunResult, type SeedId, type Skill, type Town,
 } from '../shared/game.ts';
 import { cacheSize, diveSamples } from './mineBot.ts';
@@ -167,6 +167,19 @@ function shop(pid: string, now: number): boolean {
     }
     for (const id of ['seed:golden', 'seed:barley', 'seed:wheat'])
       if ((town.storage?.items[id] ?? 0) < 4 && tryDo(() => actions.buy(town, pid, id, 2, now))) return true;
+  }
+  // town project: give coins/items and anything beyond what the next Town Hall needs
+  const proj = PROJECT_IDS.find((id) => !isDone(town, id) && effLevel(th, now) >= PROJECTS[id].townhall);
+  if (proj) {
+    const need = upgradeCost('townhall', th.level);
+    for (const [k, n] of Object.entries(PROJECTS[proj].needs)) {
+      const have = isResource(k) ? town.resources[k] - (k === 'coins' ? 0 : 2 * (need[k] ?? 0)) : inv(me(pid)).bag[k] ?? 0;
+      const give = Math.min(Math.floor(have), n - (projectOf(town, proj).given[k] ?? 0));
+      if (give > 0 && tryDo(() => actions.contribute(town, pid, proj, k, give, now)) && isDone(town, proj)) {
+        mark(proj, now, `${PROJECTS[proj].icon} ${PROJECTS[proj].name} finished`);
+        return true;
+      }
+    }
   }
   if (levelFromXp(p.xp.farming) >= SPRINKLER_LEVEL && canAfford(town.resources, SPRINKLER_COST)) {
     const size = farmSize(effLevel(town.buildings.farm, now));

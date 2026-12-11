@@ -1,53 +1,56 @@
 import { useEffect, useRef, useState } from 'react';
-import { NoInputs, type CraftProps } from './common.tsx';
+import { NoInputs, Pop, Summary, grade, type CraftProps, type Feedback } from './common.tsx';
 import { SMITHING } from '../../../shared/game.ts';
 
-/** Strike when the needle is in the glowing zone. Each good strike forges one piece. */
+/** Strike when the needle is in the glowing zone. A centre strike forges two pieces. */
 export function Smithing({ tier, max, onDone }: CraftProps) {
-  const strikesMax = Math.min(SMITHING.strikes, max);
   const zone = SMITHING.zone(tier);
   const speed = SMITHING.speed(tier);
   const [pos, setPos] = useState(0);
   const [zoneStart, setZoneStart] = useState(40);
-  const [strikes, setStrikes] = useState(0);
-  const [score, setScore] = useState(0);
-  const dir = useRef(1);
-  const posRef = useRef(0);
+  const [fb, setFb] = useState<Feedback | null>(null);
+  const st = useRef({ pos: 0, dir: 1, strikes: 0, made: 0, combo: 0, best: 0, perfects: 0 });
+  const s = st.current;
+  const over = s.strikes >= SMITHING.strikes || s.made >= max;
 
   useEffect(() => {
+    if (over) return;
     let raf = 0;
     const tick = () => {
-      posRef.current += speed * dir.current;
-      if (posRef.current >= 100 || posRef.current <= 0) dir.current *= -1;
-      setPos(posRef.current);
+      s.pos += speed * s.dir;
+      if (s.pos >= 100 || s.pos <= 0) s.dir *= -1;
+      setPos(s.pos);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [speed]);
+  }, [speed, over, s]);
 
-  useEffect(() => {
-    if (strikesMax > 0 && strikes >= strikesMax) onDone(score);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [strikes]);
-
-  if (strikesMax === 0) return <NoInputs onDone={onDone} />;
+  if (max === 0) return <NoInputs onDone={onDone} />;
+  if (over) return <Summary made={s.made} max={max} unit="forged" perfects={s.perfects} best={s.best} onDone={onDone} />;
 
   const strike = () => {
-    const p = posRef.current;
-    if (p >= zoneStart && p <= zoneStart + zone) setScore((s) => s + 1);
-    setStrikes((s) => s + 1);
+    const kind = grade(Math.abs(s.pos - (zoneStart + zone / 2)), zone / 2, (zone / 2) * SMITHING.perfect);
+    const add = { perfect: 2, good: 1, miss: 0 }[kind];
+    s.made = Math.min(max, s.made + add);
+    s.combo = add ? s.combo + 1 : 0;
+    s.best = Math.max(s.best, s.combo);
+    if (kind === 'perfect') s.perfects++;
+    s.strikes++;
+    setFb({ kind, n: s.strikes, text: { perfect: 'CLANG! Perfect +2', good: 'Clang +1', miss: 'Thunk… miss' }[kind] });
     setZoneStart(10 + Math.random() * (80 - zone));
   };
 
   return (
     <div className="game">
-      <div className="game-hud">🔨 {strikes}/{strikesMax} strikes · ⚙️ {score} forged</div>
+      <div className="game-hud">🔨 {s.strikes}/{SMITHING.strikes} strikes · ⚙️ {s.made}/{max} forged {s.combo >= 2 && <span className="combo">🔥×{s.combo}</span>}</div>
       <div className="bar">
         <div className="zone" style={{ left: `${zoneStart}%`, width: `${zone}%` }} />
+        <div className="zone-core" style={{ left: `${zoneStart + zone / 2}%`, width: `${zone * SMITHING.perfect}%` }} />
         <div className="needle" style={{ left: `${pos}%` }} />
       </div>
       <button className="big" onClick={strike}>STRIKE!</button>
+      <Pop fb={fb} idle="Strike in the zone. Hit the bright centre to forge double." />
     </div>
   );
 }

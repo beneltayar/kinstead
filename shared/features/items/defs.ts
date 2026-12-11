@@ -89,7 +89,7 @@ export const MARKET_BUY: { id: string; coins?: number; wages?: number; townhall?
   { id: 'snack', wages: 12 },
 ];
 /** Coins the town gets per unit sold. */
-export const SELL_PRICE = { stone: 0.04, ore: 0.1, wheat: 0.08, gems: 3, bars: 0.6, flour: 0.4, gear: 2, meals: 1.5 } as const;
+export const SELL_PRICE = { stone: 0.04, ore: 0.1, wheat: 0.08, gems: 1, bars: 0.6, flour: 0.4, gear: 2, meals: 1.5 } as const;
 
 // ---------- Drops ----------
 
