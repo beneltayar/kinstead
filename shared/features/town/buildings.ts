@@ -16,7 +16,7 @@ export interface BuildingDef {
   blurb: string;
 }
 export const BUILDING_DEFS: Record<BuildingId, BuildingDef> = {
-  townhall: { name: 'Town Hall', requires: 0, baseCost: { stone: 60, ore: 25, wheat: 40 }, color: '#c98b5a', blurb: 'Upgrade it to unlock new buildings.' },
+  townhall: { name: 'Town Hall', requires: 0, baseCost: { stone: 52, ore: 32, wheat: 40 }, color: '#c98b5a', blurb: 'Upgrade it to unlock new buildings.' },
   mine: { name: 'Mine', skill: 'mining', requires: 1, baseCost: { stone: 30, wheat: 15 }, color: '#8d8a87', blurb: 'Dig for stone, ore and gems. Miners also dig while you are away.' },
   farm: { name: 'Farm', skill: 'farming', requires: 1, baseCost: { stone: 20, wheat: 25 }, color: '#d9b44a', blurb: 'One shared field. Till, plant, wait, harvest.' },
   smelter: { name: 'Smelter', skill: 'smelting', requires: 2, baseCost: { stone: 60, ore: 30 }, color: '#b5523b', blurb: 'Smelt ore into metal bars.' },
