@@ -196,3 +196,8 @@ button.small { padding: 0.25rem 0.55rem; font-size: 0.8rem; }
 @keyframes pop { from { transform: scale(1.5); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
 .craft-summary .big-num { font-size: 2.6rem; font-weight: 800; }
 .craft-summary .big-num small { font-size: 1rem; color: var(--muted); }
+@media (max-width: 600px) {
+  /* big thumb targets for the game buttons */
+  .game button.big { width: 100%; min-height: 4rem; font-size: 1.3rem; }
+  .game .tile { width: 22vw; height: 22vw; }
+}

@@ -73,7 +73,7 @@ function makeDemoTown(): Town {
   return {
     code: 'DEMO', name: 'Demo Town', createdAt: now,
     resources: { ...emptyResources(), coins: 20, stone: 400, ore: 200, wheat: 300, bars: 40, flour: 30, gems: 3 },
-    buildings: { townhall: b(2), mine: b(2, 120), farm: b(1), smelter: { level: 1, readyAt: now + 90_000, lastCollected: now }, mill: b(1), market: b(1), forge: b(0), kitchen: b(0) },
+    buildings: { townhall: b(3), mine: b(2, 120), farm: b(1), smelter: { level: 1, readyAt: now + 90_000, lastCollected: now }, mill: b(1), market: b(1), forge: b(1), kitchen: b(1) },
     farm: [...Array(FARM_TILES).keys()].map((idx) => ({ idx, rev: 0, state: idx === 1 ? { s: 'growing', seed: 'sprouts', planted: now - 20_000, need: 40_000, grown: 20_000, since: now, w: now + 600_000 } : idx === 2 ? { s: 'growing', seed: 'sprouts', planted: now - 60_000, need: 40_000, grown: 40_000, since: now } : idx === 3 ? { s: 'tilled' } : { s: 'wild' } } as FarmTile)),
     storage: { items: { 'seed:wheat': 4 }, rev: 0 },
     players: [normalizePlayer('me', 'You', { mining: 1400, farming: 300 }, {}, { inv: { bag: { wood: 6, fiber: 4, snack: 2, nugget: 2 }, equip: {}, wages: 60, boosts: [] } }), normalizePlayer('gf', 'Partner', { mining: 50, farming: 2000 }, {})],

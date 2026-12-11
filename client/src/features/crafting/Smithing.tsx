@@ -49,7 +49,7 @@ export function Smithing({ tier, max, onDone }: CraftProps) {
         <div className="zone-core" style={{ left: `${zoneStart + zone / 2}%`, width: `${zone * SMITHING.perfect}%` }} />
         <div className="needle" style={{ left: `${pos}%` }} />
       </div>
-      <button className="big" onClick={strike}>STRIKE!</button>
+      <button className="big" onPointerDown={strike}>STRIKE!</button>
       <Pop fb={fb} idle="Strike in the zone. Hit the bright centre to forge double." />
     </div>
   );
