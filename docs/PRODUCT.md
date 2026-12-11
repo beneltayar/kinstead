@@ -48,7 +48,6 @@ The sim bot plays sensibly (crafts what the town needs); a wasteful bot hides ba
 ### Next
 - Endgame beyond decorations: a second project tier or prestige, once players get there.
 - Crafting games: tune perfect-hit sizes once real players report back.
-
 - Raids (live co-op) — needs design.
 
 ### Later
