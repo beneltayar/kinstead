@@ -84,7 +84,7 @@ interface Playing { skill: Skill; tier: number; mentorId?: string }
 
 function TownView({ code, userId, onLeave }: { code: string; userId: string; onLeave: () => void }) {
   const [town, setTown] = useState<Town | null>(null);
-  const [now, setNow] = useState(Date.now());
+  const [, setNow] = useState(Date.now());
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [toast, setToast] = useState('');
   const [mentorId, setMentorId] = useState('');
@@ -128,7 +128,7 @@ function TownView({ code, userId, onLeave }: { code: string; userId: string; onL
   if (!town) return <div className="lobby">Loading…</div>;
   const me = town.players.find((p) => p.id === userId);
   if (!me) return <div className="lobby">You're not in this town. <button onClick={onLeave}>Back</button></div>;
-  const serverNow = now;
+  const serverNow = Date.now(); // real time; the 1s tick only triggers re-renders
 
   const finishGame = (score: number) => {
     const p = playing!;
