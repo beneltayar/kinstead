@@ -85,8 +85,3 @@ Costs as `Delta`, unlocks as `requires`. Prefer tuning a number in a table to ad
   personal (a fifth of the xp you earn, in `inv.wages`).
 - Anything that benefits only you (gear, crafting-skill tools, supplies) costs wages or your own
   items — never shared resources. Town things (buildings, seeds, sprinklers) cost shared resources/coins.
-
-## Still to do from the restructure
-- Move remaining feature UIs (`minigames/*`, `FarmView`) under `client/src/features/<name>/`.
-- Feature objects + `registry.ts` listing features (panels, sim bots), once there's a 3rd shared kind.
-- `minigames/` crafting games: one generic reflex-game shell with per-recipe parameters.

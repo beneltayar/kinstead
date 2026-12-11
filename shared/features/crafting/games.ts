@@ -1,4 +1,4 @@
-// Tuning for each crafting mini-game. The games (client/src/minigames) and the pacing simulator
+// Tuning for each crafting mini-game. The games (client/src/features/crafting) and the pacing simulator
 // both read these, so balance changes happen here. Each game keeps its own params shape.
 // `perfect` = fraction of the good zone that counts as a perfect hit (worth 2 instead of 1).
 

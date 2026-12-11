@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NoInputs, Pop, Summary, grade, type CraftProps, type Feedback } from './common.tsx';
-import { GRINDING } from '../../../shared/game.ts';
+import { GRINDING } from '../../../../shared/game.ts';
 
 /** Tap when the marker on the turning millstone passes the top notch. Dead-centre taps grind double. */
 export function Grinding({ tier, max, onDone }: CraftProps) {

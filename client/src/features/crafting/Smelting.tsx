@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NoInputs, Pop, Summary, type CraftProps, type Feedback } from './common.tsx';
-import { SMELTING } from '../../../shared/game.ts';
+import { SMELTING } from '../../../../shared/game.ts';
 
 /** Hold the bellows to heat the furnace; keep the temperature inside the moving zone.
  *  Holding it in the bright core smelts twice as fast. */

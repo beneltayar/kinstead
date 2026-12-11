@@ -3,11 +3,11 @@ import {
   BAG_SLOTS, inv, slotsUsed, RECIPES, SKILL_ICON, TIERS, craftResult, effLevel, maxCrafts, mineDepth, stats, type RunResult, type Skill,
 } from '../../../../shared/game.ts';
 import type { Ctx } from '../../App.tsx';
-import { MineGame } from '../../minigames/MineGame.tsx';
-import { Smelting } from '../../minigames/Smelting.tsx';
-import { Grinding } from '../../minigames/Grinding.tsx';
-import { Smithing } from '../../minigames/Smithing.tsx';
-import { Cooking } from '../../minigames/Cooking.tsx';
+import { MineGame } from '../mine/MineGame.tsx';
+import { Smelting } from '../crafting/Smelting.tsx';
+import { Grinding } from '../crafting/Grinding.tsx';
+import { Smithing } from '../crafting/Smithing.tsx';
+import { Cooking } from '../crafting/Cooking.tsx';
 
 const CRAFT_GAMES: Partial<Record<Skill, typeof Smelting>> = { smelting: Smelting, grinding: Grinding, blacksmithing: Smithing, cooking: Cooking };
 

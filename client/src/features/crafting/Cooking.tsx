@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NoInputs, Pop, Summary, type CraftProps, type Feedback } from './common.tsx';
-import { COOKING } from '../../../shared/game.ts';
+import { COOKING } from '../../../../shared/game.ts';
 
 const INGREDIENTS = ['🥣', '🌾', '🧂', '🧈', '🥚', '🧅'];
 

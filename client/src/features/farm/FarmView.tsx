@@ -6,11 +6,11 @@ import {
   FARM_COLS, canAfford, harvestResult, FERTILIZER_COST, FERTILIZER_LEVEL, SEEDS, SOIL_NAMES, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN, actions,
   effLevel, farmSize, fmtDelta, isRaining, levelFromXp, nextWeatherChange, soilGrade, terrainAt, tileView, tillMs,
   workSlots, perkLevel, stats, type SeedId, type Town, inv, seedItem,
-} from '../../../shared/game.ts';
-import * as api from '../api.ts';
-import { Card } from '../ui/kit.tsx';
-import type { Ctx } from '../App.tsx';
-import { fmtDur } from '../TownMap.tsx';
+} from '../../../../shared/game.ts';
+import * as api from '../../api.ts';
+import { Card } from '../../ui/kit.tsx';
+import type { Ctx } from '../../App.tsx';
+import { fmtDur } from '../../TownMap.tsx';
 
 const SOIL_CLASS = ['poor', 'good', 'rich', 'loamy'];
 

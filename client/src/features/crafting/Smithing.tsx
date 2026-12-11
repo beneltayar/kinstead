@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NoInputs, Pop, Summary, grade, type CraftProps, type Feedback } from './common.tsx';
-import { SMITHING } from '../../../shared/game.ts';
+import { SMITHING } from '../../../../shared/game.ts';
 
 /** Strike when the needle is in the glowing zone. A centre strike forges two pieces. */
 export function Smithing({ tier, max, onDone }: CraftProps) {

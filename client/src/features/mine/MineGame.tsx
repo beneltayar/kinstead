@@ -1,11 +1,11 @@
 // Side-view dig-down mine (rendering + input). Rules live in shared/features/mine/engine.ts.
 // Hold a direction to keep digging; climb back to the cart to bank loot before your energy runs out.
 import { useEffect, useRef, useState } from 'react';
-import { depthDrain, fmtDelta, fmtItems, item, type RunResult } from '../../../shared/game.ts';
+import { depthDrain, fmtDelta, fmtItems, item, type RunResult } from '../../../../shared/game.ts';
 import {
   GAS_ENERGY, HP, MINE_H as H, MINE_W as W, STATION_X, SURFACE, Tile, act as mineAct, createRun, eatSnack, depthOf, rand, runResult, runValue, tick,
   type MineParams,
-} from '../../../shared/features/mine/engine.ts';
+} from '../../../../shared/features/mine/engine.ts';
 
 const T = 32; // tile px
 const VIEW_ROWS = 12;

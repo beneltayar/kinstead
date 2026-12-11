@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { BUILDING_DEFS, actions, bestRun, effLevel, fmtDelta, stats, type BuildingId, type RunResult, type Skill } from '../../shared/game.ts';
 import type { Ctx } from './App.tsx';
-import { FarmView } from './minigames/FarmView.tsx';
+import { FarmView } from './features/farm/FarmView.tsx';
 import { ConstructionCard, IdleCard, UnlocksCard } from './features/town/ConstructionCard.tsx';
 import { PerksCard, SkillCard, ToolCard } from './features/skills/SkillCards.tsx';
 import { PlayScreen } from './features/skills/PlayScreen.tsx';
