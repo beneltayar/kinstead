@@ -92,7 +92,7 @@ function TownView({ code, userId, onLeave }: { code: string; userId: string; onL
 
   const refresh = useCallback(() => {
     if (inFlight.current > 0) return; // don't overwrite optimistic state mid-sync; we refresh after
-    api.getTown(code).then((t) => { if (inFlight.current === 0) show(t); }).catch(() => onLeave());
+    api.getTown(code).then((t) => { if (inFlight.current === 0) show(t); }).catch(() => { if (navigator.onLine) onLeave(); }); // lost signal ≠ lost town
   }, [code, onLeave]);
 
   useEffect(() => {
@@ -117,6 +117,8 @@ function TownView({ code, userId, onLeave }: { code: string; userId: string; onL
     if (msg) flash(msg);
     inFlight.current++;
     queue.current = queue.current
+      // offline (phone in a tunnel): nothing was sent, so wait for the network instead of failing
+      .then(() => navigator.onLine || new Promise((ok) => { flash('📴 Offline — will save when you reconnect'); addEventListener('online', ok, { once: true }); }))
       .then(() => api.persist(before, next, userId, feed))
       .catch((e) => flash(`⚠️ ${e.message} — resyncing`))
       .finally(() => { inFlight.current--; refresh(); });
