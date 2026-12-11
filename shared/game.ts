@@ -55,9 +55,10 @@ export const TIERS: Tier[] = [
 
 export const toolBonus = (toolLevel: number) => 1 + 0.2 * toolLevel;
 export function toolCost(toolLevel: number): Delta {
-  if (toolLevel === 0) return { stone: 30, ore: 15 };
-  const m = 1.8 ** (toolLevel - 1);
-  return toolLevel < 3 ? { bars: Math.round(8 * m), stone: Math.round(30 * m) } : { bars: Math.round(8 * m), gear: Math.round(3 * m) };
+  if (toolLevel === 0) return { stone: 10, ore: 3 };
+  if (toolLevel === 1) return { stone: 30, ore: 12 };
+  const m = 1.8 ** (toolLevel - 2);
+  return toolLevel < 4 ? { bars: Math.round(8 * m), stone: Math.round(30 * m) } : { bars: Math.round(8 * m), gear: Math.round(3 * m) };
 }
 
 /** Mentee xp multiplier from level gap. Same level (or lower mentor) = no bonus. */
@@ -250,7 +251,8 @@ export function harvestResult(seed: SeedId, grade: number, farmingLevel: number,
 
 // ---------- Mining (dig-down) ----------
 
-export const pickaxePower = (pick: number) => 1 + Math.floor(pick / 2);
+/** Damage per swing: weak at first (dirt takes 2 hits), each pickaxe level adds half a hit. */
+export const pickaxePower = (pick: number) => 0.5 + 0.5 * pick;
 /** Seconds per mining run: a little longer as you level. */
 export const mineRunSeconds = (miningLevel: number) => 60 + Math.min(60, (miningLevel - 1) * 2);
 
@@ -262,11 +264,14 @@ export const PERK_DEFS: Record<PerkId, { name: string; icon: string; skill: Skil
   swing: { name: 'Swing speed', icon: '💪', skill: 'mining', blurb: 'Shorter cooldown between pickaxe swings' },
   stride: { name: 'Boots', icon: '🥾', skill: 'mining', blurb: 'Shorter cooldown between steps' },
 };
-export const swingCooldownMs = (lvl: number) => Math.max(90, Math.round(420 * 0.85 ** lvl));
-export const moveCooldownMs = (lvl: number) => Math.max(70, Math.round(240 * 0.85 ** lvl));
+export const swingCooldownMs = (lvl: number) => Math.max(90, Math.round(700 * 0.8 ** lvl));
+export const moveCooldownMs = (lvl: number) => Math.max(70, Math.round(400 * 0.8 ** lvl));
+/** Cheap first levels so new players feel the speed-up quickly; steeper after. */
 export function perkCost(lvl: number): Delta {
-  const m = 1.6 ** lvl;
-  return lvl < 2 ? { stone: Math.round(40 * m), ore: Math.round(20 * m) } : { bars: Math.round(6 * m), stone: Math.round(40 * m) };
+  if (lvl === 0) return { stone: 8 };
+  if (lvl === 1) return { stone: 20, ore: 5 };
+  const m = 1.7 ** (lvl - 2);
+  return lvl < 4 ? { stone: Math.round(50 * m), ore: Math.round(20 * m) } : { bars: Math.round(8 * m), stone: Math.round(60 * m) };
 }
 
 // ---------- Town ----------

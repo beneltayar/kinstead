@@ -219,9 +219,6 @@ export function MineGame({ tier, pick, swing, stride, level, onDone }: Props) {
       ctx.fillStyle = '#7a5230'; ctx.fillRect(-1, -12, 3, 14);
       ctx.fillStyle = '#c0c4c8'; ctx.fillRect(-6, -14, 14, 3);
       ctx.restore();
-      // swing cooldown bar over the miner
-      const cd = Math.max(0, st.nextSwing - tnow) / swingMs;
-      if (cd > 0) { ctx.fillStyle = '#0008'; ctx.fillRect(mx + 4, my - 6, 24, 4); ctx.fillStyle = '#ffd36a'; ctx.fillRect(mx + 4, my - 6, 24 * (1 - cd), 4); }
       // particles
       st.particles = st.particles.filter((p) => p.life-- > 0);
       for (const p of st.particles) { p.x += p.vx; p.y += p.vy; p.vy += 0.3; ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 3, 3); }
