@@ -217,6 +217,8 @@ describe('market', () => {
     t.resources.stone = need + 10;
     expect(spare(t, 'stone')).toBe(10);
     expect(() => actions.sell(t, 'stone', 20, T0)).toThrow();
+    t.buildings.townhall.level = 5; // maxed: everything is spare
+    expect(spare(t, 'stone')).toBe(need + 10);
   });
 });
 

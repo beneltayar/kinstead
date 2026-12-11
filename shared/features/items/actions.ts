@@ -2,13 +2,16 @@
 import type { Resource } from '../../core/resources.ts';
 import { clone, pay, type Player, type Town } from '../../core/town.ts';
 import { hash01 } from '../../core/rng.ts';
-import { effLevel, upgradeCost } from '../town/buildings.ts';
+import { TOWNHALL_MAX, effLevel, upgradeCost } from '../town/buildings.ts';
 import { CRAFTS, FORAGE_LOOT, MARKET_BUY, SELL_PRICE, item, pickLoot, type Items, type Slot } from './defs.ts';
 import { BAG_SLOTS, STORAGE_SLOTS, addItems, invMut, removeItems } from './inventory.ts';
 
 const meOf = (t: Town, id: string) => t.players.find((p) => p.id === id)!;
 /** What the town can sell: stock beyond what the next Town Hall upgrade needs. */
-export const spare = (t: Town, r: Resource) => Math.max(0, Math.floor(t.resources[r] - (upgradeCost('townhall', t.buildings.townhall.level)[r] ?? 0)));
+export const spare = (t: Town, r: Resource) => {
+  const need = t.buildings.townhall.level < TOWNHALL_MAX ? upgradeCost('townhall', t.buildings.townhall.level)[r] ?? 0 : 0;
+  return Math.max(0, Math.floor(t.resources[r] - need));
+};
 
 export const storageOf = (t: Town): Items => (t.storage ??= { items: {}, rev: 0 }).items;
 
