@@ -65,7 +65,19 @@ const project: EntityKind = {
   },
 };
 
-export const ENTITY_KINDS: Record<string, EntityKind> = { building, farm, storage, forage, project };
+/** One row per week's raid boss (created by the first hit). */
+const raid: EntityKind = {
+  rows: (t) => Object.entries(t.raids ?? {}).map(([k, r]) => {
+    const { rev, ...state } = r;
+    return { kind: 'raid', key: k, state, rev };
+  }),
+  defaults: () => [],
+  load: (t, rows) => {
+    t.raids = Object.fromEntries(rows.map((r) => [r.key, { dmg: {}, ...(r.state as object), rev: r.rev }]));
+  },
+};
+
+export const ENTITY_KINDS: Record<string, EntityKind> = { building, farm, storage, forage, project, raid };
 
 export const entityRows = (t: Town) => Object.values(ENTITY_KINDS).flatMap((k) => k.rows(t));
 

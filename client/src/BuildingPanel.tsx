@@ -1,6 +1,6 @@
 // Inside a building: composes the cards for that building and its skill.
 import { useState } from 'react';
-import { BUILDING_DEFS, POST_RATES, actions, bestDepth, bestRun, effLevel, fmtDelta, stats, type BuildingId, type RunResult, type Skill } from '../../shared/game.ts';
+import { BUILDING_DEFS, POST_RATES, actions, bestDepth, bestRun, bossOf, effLevel, fmtDelta, hitRaid, raidOf, raidReward, stats, type BuildingId, type RunResult, type Skill } from '../../shared/game.ts';
 import type { Ctx } from './App.tsx';
 import { FarmView } from './features/farm/FarmView.tsx';
 import { ConstructionCard, IdleCard, UnlocksCard } from './features/town/ConstructionCard.tsx';
@@ -10,6 +10,7 @@ import { StorageCard, WorkbenchCard } from './features/items/TownHallCards.tsx';
 import { MarketCards } from './features/items/MarketCards.tsx';
 import { ProjectsCard } from './features/projects/ProjectsCard.tsx';
 import { RecordsCard } from './features/town/RecordsCard.tsx';
+import { RaidCard } from './features/raids/RaidCard.tsx';
 
 interface Props { ctx: Ctx; id: BuildingId; onClose: () => void; setFullscreen: (f: boolean) => void }
 
@@ -28,10 +29,15 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
     const best = bestRun(me, s);
     const record = best > 0 && r.xp > best;
     const deeper = bestDepth(me) > 0 && (r.depth ?? 0) > bestDepth(me);
+    const hit = s === 'mining' ? Math.floor(r.xp * mm) : 0;
+    const now2 = Date.now();
+    const beats = !raidOf(town, now2).doneAt && !!raidOf(hitRaid(town, me.id, hit, now2), now2).doneAt;
+    const boss = bossOf(now2);
     act(
-      (t) => actions.applyRun(t, me.id, s, r, mm),
+      (t) => hitRaid(actions.applyRun(t, me.id, s, r, mm), me.id, hit, now2),
       `${record ? '🏆 New personal best! ' : ''}${deeper ? `⬇ Deepest ever: ${r.depth}m! ` : ''}${fmtDelta(r.gain, '+')} · +${Math.floor(r.xp * mm)} xp${mm > 1 ? ` (×${mm.toFixed(1)})` : ''}`,
-      record ? `🏆 ${me.name} set a new ${s} record: ${r.xp} (was ${best})` : deeper ? `⬇ ${me.name} dug deeper than ever: ${r.depth}m` : undefined,
+      beats ? `${boss.icon} ${me.name} landed the final blow on the ${boss.name}! The town gets ${fmtDelta(raidReward(town), '+')}`
+        : record ? `🏆 ${me.name} set a new ${s} record: ${r.xp} (was ${best})` : deeper ? `⬇ ${me.name} dug deeper than ever: ${r.depth}m` : undefined,
     );
   };
 
@@ -47,6 +53,7 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
       <p className="muted">{def.blurb}</p>
       {/* play first: the game and what you do here, then upgrades and stats */}
       {skill && lvl > 0 && <SkillCard ctx={ctx} skill={skill} onPlay={play} />}
+      {skill === 'mining' && lvl > 0 && <RaidCard ctx={ctx} />}
       {skill === 'farming' && lvl > 0 && <FarmView ctx={ctx} />}
       {lvl > 0 && POST_RATES[id] && <IdleCard ctx={ctx} id={id} />}
       {id === 'townhall' && lvl > 0 && <><ProjectsCard ctx={ctx} /><StorageCard ctx={ctx} /><WorkbenchCard ctx={ctx} /><RecordsCard ctx={ctx} /></>}

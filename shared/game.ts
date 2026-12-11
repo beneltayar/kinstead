@@ -25,6 +25,7 @@ export * from './features/items/defs.ts';
 export * from './features/items/inventory.ts';
 export * from './features/items/actions.ts';
 export * from './features/projects/projects.ts';
+export * from './features/raids/raids.ts';
 export * from './features/goals.ts';
 
 export const actions = { ...buildingActions, ...progressActions, ...farmActions, ...itemActions, ...projectActions };

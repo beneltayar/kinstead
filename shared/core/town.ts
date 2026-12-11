@@ -29,6 +29,8 @@ export interface Town {
   forage?: Record<string, { taken: number[]; rev: number }>;
   /** Town projects in progress / finished. */
   projects?: Partial<Record<string, { given: Record<string, number>; by: Record<string, number>; doneAt?: number; rev: number }>>;
+  /** Weekly mine boss, keyed by week number. */
+  raids?: Record<string, { dmg: Record<string, number>; doneAt?: number; rev: number }>;
 }
 
 const zeroSkills = () => Object.fromEntries(SKILLS.map((s) => [s, 0])) as Record<Skill, number>;

@@ -50,16 +50,13 @@ The sim bot plays sensibly (crafts what the town needs); a wasteful bot hides ba
 ### Next
 - Endgame: prestige or more tiers, once players finish the endgame projects.
 - Crafting games: tune perfect-hit sizes once real players report back.
-- Raids (live co-op) — needs design.
 
 ### Later
 - Equipment beyond tools (rings/charms), cosmetics for houses
 - Push notifications ("your barley is ripe") — needs a push server; the badge covers it for now
 
-## Proposal: raids (async co-op, not live) — awaiting approval
-- A **boss** appears in the mine every Monday as a shared entity (`kind: 'raid'`, `state: { hp, hits: {playerId: dmg} }`, CAS on `rev`). No new table.
-- Anyone hits it during a normal dive at its depth: damage = `pickPower` per swing, costs energy as usual. Works async: no one needs to be online together.
-- HP scales with the number of town members, so it takes the whole week if everyone plays a bit.
-- On defeat: everyone who hit it gets loot scaled by their share (gems, shards, a rare item); the town gets coins. The feed credits the top hitter.
-- Undefeated by Sunday: it leaves, no penalty (cozy).
-- Fits the rules: one feature folder `shared/features/raids/`, one entity kind, stats-driven, no migration.
+## Raids (built)
+Weekly mine boss (`shared/features/raids/`, entity kind `raid`, no migration). Every mining xp banked on a
+dive is a hit; HP = 400 × members (≈ a dive a day each). The final blow pays the town 300🪙 + 20💎 per member
+(town-only reward: players never write each other's state). Unbeaten bosses just leave on Monday.
+Not modelled in `npm run sim` (adds a few hundred coins a week).

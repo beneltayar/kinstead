@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAG_SLOTS, actions, buildDurationMs, goals, inSeason, workersAt, inv, spare, upgradeCost, isDone, levelFromXp, pendingProduction, stats, tileView, xpForLevel } from '../game.ts';
+import { BAG_SLOTS, actions, buildDurationMs, goals, inSeason, workersAt, inv, spare, upgradeCost, isDone, levelFromXp, pendingProduction, stats, tileView, xpForLevel, hitRaid, raidHp, raidOf, raidReward } from '../game.ts';
 import { SURFACE, Tile, VEIN_SIZE, act, createRun, dailyVein, deepFind, generate, tick } from '../features/mine/engine.ts';
 import { changedEntities, withBumpedRevs } from '../registry.ts';
 import { T0, makeTown } from './helpers.ts';
@@ -264,5 +264,20 @@ describe('goals list', () => {
     expect(goals(t, me, T0).some((g) => g.icon === '👷')).toBe(true);
     const posted = actions.post(t, me.id, 'mine', T0);
     expect(goals(posted, posted.players[0], T0).some((g) => g.icon === '👷')).toBe(false);
+  });
+});
+
+describe('raids', () => {
+  it('dives wear the weekly boss down; the final blow pays the town once', () => {
+    const t = makeTown();
+    const hp = raidHp(t);
+    const coins = t.resources.coins;
+    let u = hitRaid(t, t.players[0].id, hp - 1, T0);
+    expect(raidOf(u, T0).doneAt).toBeUndefined();
+    u = hitRaid(u, t.players[1]?.id ?? t.players[0].id, 5, T0);
+    expect(raidOf(u, T0).doneAt).toBe(T0);
+    expect(u.resources.coins).toBe(coins + raidReward(t).coins!);
+    expect(hitRaid(u, t.players[0].id, 50, T0)).toBe(u); // already beaten
+    expect(raidOf(u, T0 + 7 * 86_400_000).dmg).toEqual({}); // next week: a fresh boss
   });
 });
