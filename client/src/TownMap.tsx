@@ -162,7 +162,7 @@ export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) =>
           </button>
         ))}
       </div>
-      <div className="map-wrap">
+      <div className="map-wrap" ref={(el) => { if (el && !el.dataset.centered) { el.dataset.centered = "1"; el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2; } }}>
       <svg className="map" viewBox={`${minX} -120 ${maxX - minX} ${N * TH + 160}`}>
         {/* ground */}
         {[...Array(N * N).keys()].map((i) => {

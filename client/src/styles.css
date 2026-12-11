@@ -51,10 +51,8 @@ input, select { padding: 0.5em; border: 1px solid #d8c8b3; border-radius: 8px; f
   .topbar { gap: 0.4rem; padding: 0.35rem 0.5rem; font-size: 0.85rem; }
   .topbar .resources { flex-wrap: nowrap; overflow-x: auto; gap: 0.6rem; max-width: 100%; order: 3; flex-basis: 100%; }
   .topbar .code { display: none; }
-  .map-wrap { display: block; }
-  .map { width: 170vw; max-height: none; }
-  .goals { position: static; margin: 0.4rem; max-width: none; }
-  .goal { font-size: 0.75rem; padding: 0.25rem 0.5rem; }
+  .map-wrap { justify-content: flex-start; }
+  .map { width: 170vw; max-height: none; flex-shrink: 0; }
 }
 .plot { cursor: pointer; }
 .plot:hover { filter: brightness(1.08) drop-shadow(0 0 6px #fff8); }
@@ -182,6 +180,10 @@ button.small { padding: 0.25rem 0.55rem; font-size: 0.8rem; }
 .goal-text { display: flex; flex-direction: column; gap: 0.2rem; flex: 1; }
 .goal-bar { display: block; height: 4px; background: #e9dfd0; border-radius: 2px; overflow: hidden; }
 .goal-bar > span { display: block; height: 100%; background: #c0713a; }
+@media (max-width: 600px) {
+  .goals { position: static; margin: 0.4rem; max-width: none; }
+  .goal { font-size: 0.75rem; padding: 0.25rem 0.5rem; }
+}
 
 /* crafting games */
 .zone-core { position: absolute; top: 0; bottom: 0; transform: translateX(-50%); background: #ffe08a; box-shadow: 0 0 10px #ffe08a; }
