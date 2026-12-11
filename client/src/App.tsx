@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { Session as AuthSession } from '@supabase/supabase-js';
 import {
   BUILDINGS, BUILDING_DEFS, RESOURCES, SKILLS, TIERS, TOOL_NAMES, STORAGE_HOURS,
   canAfford, levelFromXp, maxBuildingLevel, mentorMultiplier, pendingProduction,
   toolBonus, toolCost, upgradeCost, xpForLevel,
   type Resources, type Skill, type Town,
 } from '../../shared/game.ts';
-import { api, loadSession, saveSession, type Session } from './api.ts';
+import * as api from './api.ts';
 import { Mining } from './minigames/Mining.tsx';
 import { Farming } from './minigames/Farming.tsx';
 import { Smithing } from './minigames/Smithing.tsx';
@@ -17,80 +18,111 @@ const fmtCost = (c: Partial<Resources>) =>
   Object.entries(c).map(([r, v]) => `${v}${RES_ICON[r as keyof typeof RES_ICON]}`).join(' ');
 
 export function App() {
-  const [session, setSession] = useState<Session | null>(loadSession);
-  if (!session) return <Lobby onEnter={(s) => { saveSession(s); setSession(s); }} />;
-  return <TownView session={session} onLeave={() => { saveSession(null); setSession(null); }} />;
+  const [auth, setAuth] = useState<AuthSession | null | undefined>(undefined);
+  const [code, setCode] = useState<string | null>(api.loadTownCode);
+
+  useEffect(() => {
+    if (!api.CONFIGURED) return;
+    api.getAuthSession().then(setAuth);
+    const sub = api.onAuth(setAuth);
+    return () => sub.unsubscribe();
+  }, []);
+
+  if (!api.CONFIGURED) return <div className="lobby">Supabase isn't configured (see client/.env.example).</div>;
+  if (auth === undefined) return <div className="lobby">Loading…</div>;
+  if (!auth) {
+    return (
+      <div className="lobby">
+        <h1>🏡 Kinstead</h1>
+        <p>A cozy town you build together.</p>
+        <button onClick={() => api.signIn()}>Sign in with Google</button>
+      </div>
+    );
+  }
+  const enter = (c: string | null) => { api.saveTownCode(c); setCode(c); };
+  if (!code) return <Lobby auth={auth} onEnter={enter} />;
+  return <TownView code={code} userId={auth.user.id} onLeave={() => enter(null)} />;
 }
 
-function Lobby({ onEnter }: { onEnter: (s: Session) => void }) {
-  const [name, setName] = useState('');
+function Lobby({ auth, onEnter }: { auth: AuthSession; onEnter: (code: string) => void }) {
+  const [name, setName] = useState(() => api.displayName(auth));
   const [townName, setTownName] = useState('');
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
-  const run = (p: Promise<Session>) => p.then(onEnter).catch((e) => setErr(e.message));
+  const [towns, setTowns] = useState<{ code: string; name: string }[]>([]);
+  const run = (p: Promise<string>) => p.then(onEnter).catch((e) => setErr(e.message));
+
+  useEffect(() => { api.myTowns().then(setTowns).catch((e) => setErr(e.message)); }, []);
 
   return (
     <div className="lobby">
       <h1>🏡 Kinstead</h1>
-      <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
+      {towns.length > 0 && (
+        <div className="card">
+          <h3>Your towns</h3>
+          {towns.map((t) => <button key={t.code} onClick={() => onEnter(t.code)}>{t.name}</button>)}
+        </div>
+      )}
+      <input placeholder="Your name in town" value={name} onChange={(e) => setName(e.target.value)} />
       <div className="card">
         <h3>Found a new town</h3>
         <input placeholder="Town name" value={townName} onChange={(e) => setTownName(e.target.value)} />
-        <button disabled={!name || !townName} onClick={() => run(api.create(townName, name))}>Create</button>
+        <button disabled={!name || !townName} onClick={() => run(api.createTown(townName, name))}>Create</button>
       </div>
       <div className="card">
         <h3>Join a town</h3>
-        <input placeholder="Town code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
-        <button disabled={!name || !code} onClick={() => run(api.join(code, name))}>Join</button>
+        <input placeholder="Town code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().trim())} />
+        <button disabled={!name || !code} onClick={() => run(api.joinTown(code, name))}>Join</button>
       </div>
       {err && <p className="err">{err}</p>}
+      <button className="link" onClick={() => api.signOut()}>Sign out</button>
     </div>
   );
 }
 
 interface Playing { skill: Skill; tier: number; mentorId?: string }
 
-function TownView({ session, onLeave }: { session: Session; onLeave: () => void }) {
+function TownView({ code, userId, onLeave }: { code: string; userId: string; onLeave: () => void }) {
   const [town, setTown] = useState<Town | null>(null);
-  const [skew, setSkew] = useState(0); // server time - client time
   const [now, setNow] = useState(Date.now());
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [toast, setToast] = useState('');
   const [mentorId, setMentorId] = useState('');
 
   const refresh = useCallback(() => {
-    api.get(session.code)
-      .then(({ town, now }) => { setTown(town); setSkew(now - Date.now()); })
-      .catch((e) => { if (e.message === 'Town not found') onLeave(); });
-  }, [session.code, onLeave]);
+    api.getTown(code).then(setTown).catch(() => onLeave());
+  }, [code, onLeave]);
 
   useEffect(() => {
     refresh();
-    const poll = setInterval(refresh, 5000);
+    const unwatch = api.watchTown(code, refresh);
+    const poll = setInterval(refresh, 60_000); // fallback if realtime drops
     const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => { clearInterval(poll); clearInterval(tick); };
-  }, [refresh]);
+    const onFocus = () => refresh();
+    window.addEventListener('focus', onFocus);
+    return () => { unwatch(); clearInterval(poll); clearInterval(tick); window.removeEventListener('focus', onFocus); };
+  }, [code, refresh]);
 
-  const act = (p: Promise<{ town: Town }>, msg?: string) =>
-    p.then((r) => { setTown(r.town); if (msg) flash(msg); }).catch((e) => flash(`⚠️ ${e.message}`));
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3000); };
+  const act = (p: Promise<unknown>, msg?: string) =>
+    p.then(() => { if (msg) flash(msg); }).catch((e) => flash(`⚠️ ${e.message}`)).finally(refresh);
 
   if (!town) return <div className="lobby">Loading…</div>;
-  const me = town.players.find((p) => p.id === session.playerId);
+  const me = town.players.find((p) => p.id === userId);
   if (!me) return <div className="lobby">You're not in this town. <button onClick={onLeave}>Back</button></div>;
-  const serverNow = now + skew;
+  const serverNow = now;
 
   const finishGame = (score: number) => {
     const p = playing!;
     setPlaying(null);
     if (score <= 0) return;
-    api.play(session, p.skill, p.tier, score, p.mentorId)
+    api.playMiniGame(town, me, p.skill, p.tier, score, p.mentorId)
       .then((r) => {
-        setTown(r.town);
         const g = Object.entries(r.gained).map(([k, v]) => `+${v}${RES_ICON[k as keyof typeof RES_ICON]}`).join(' ');
         flash(`${g} · +${r.xp} xp${r.mentorMult > 1 ? ` (mentor x${r.mentorMult})` : ''}`);
       })
-      .catch((e) => flash(`⚠️ ${e.message}`));
+      .catch((e) => flash(`⚠️ ${e.message}`))
+      .finally(refresh);
   };
 
   if (playing) {
@@ -123,7 +155,7 @@ function TownView({ session, onLeave }: { session: Session; onLeave: () => void 
       <section>
         <div className="row">
           <h2>Buildings</h2>
-          <button disabled={totalPending <= 0} onClick={() => act(api.collect(session), 'Collected!')}>
+          <button disabled={totalPending <= 0} onClick={() => act(api.collect(town, me), 'Collected!')}>
             Collect all ({totalPending})
           </button>
         </div>
@@ -143,7 +175,7 @@ function TownView({ session, onLeave }: { session: Session; onLeave: () => void 
                 )}
                 {def.produces && b.level === 0 && <p>Not built yet</p>}
                 {id === 'townhall' && <p>Caps other buildings at lv {b.level + 1}</p>}
-                <button disabled={capped || !canAfford(town.resources, cost)} onClick={() => act(api.upgradeBuilding(session, id))}>
+                <button disabled={capped || !canAfford(town.resources, cost)} onClick={() => act(api.upgradeBuilding(town, me, id))}>
                   {capped ? 'Needs Town Hall' : `${b.level ? 'Upgrade' : 'Build'} · ${fmtCost(cost)}`}
                 </button>
               </div>
@@ -186,7 +218,7 @@ function TownView({ session, onLeave }: { session: Session; onLeave: () => void 
                     </button>
                   ))}
                 </div>
-                <button className="secondary" disabled={!canAfford(town.resources, tCost)} onClick={() => act(api.upgradeTool(session, s))}>
+                <button className="secondary" disabled={!canAfford(town.resources, tCost)} onClick={() => act(api.upgradeTool(town, me, s))}>
                   {TOOL_NAMES[s]} lv {tool} (x{toolBonus(tool).toFixed(1)}) → {fmtCost(tCost)}
                 </button>
               </div>
