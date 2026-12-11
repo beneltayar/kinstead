@@ -237,7 +237,7 @@ export const workSlots = (farmingLevel: number) => 1 + Math.floor(farmingLevel /
 // ---------- Water & weather ----------
 
 /** How long watered soil stays wet, by Watering Can level. */
-export const wateringMs = (can: number) => (10 + 5 * can) * 60_000;
+export const wateringMs = (can: number) => Math.round(Math.min(60, 1.5 ** can) * 60_000); // 1m, 1.5m, 2.25m… capped at 1h
 export const SPRINKLER_COST: Delta = { bars: 6, stone: 20 };
 export const SPRINKLER_LEVEL = 3; // farming level needed
 
@@ -325,7 +325,8 @@ export const PERK_DEFS: Record<PerkId, { name: string; icon: string; skill: Skil
 export function perkEffect(k: PerkId, lvl: number): string {
   if (k === 'swing') return `${swingCooldownMs(lvl)}ms`;
   if (k === 'stride') return `${moveCooldownMs(lvl)}ms`;
-  return `${wateringMs(lvl) / 60_000}m wet`;
+  const sec = wateringMs(lvl) / 1000;
+  return sec < 60 ? `${sec}s wet` : sec % 60 ? `${Math.floor(sec / 60)}m ${Math.round(sec % 60)}s wet` : `${sec / 60}m wet`;
 }
 export const swingCooldownMs = (lvl: number) => Math.max(90, Math.round(700 * 0.8 ** lvl));
 export const moveCooldownMs = (lvl: number) => Math.max(70, Math.round(400 * 0.8 ** lvl));
