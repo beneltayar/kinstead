@@ -203,8 +203,10 @@ export function MineGame({ onDone, record, ...params }: Props) {
   };
 
   const hold = (d: Dir | null) => { view.current.held = d; if (d) doAct(...d); };
-  const DBtn = ({ d, label }: { d: Dir; label: string }) => (
-    <button onPointerDown={(e) => { e.preventDefault(); hold(d); }} onPointerUp={() => hold(null)} onPointerLeave={() => hold(null)} onPointerCancel={() => hold(null)}>{label}</button>
+  // a plain function, not a nested component: a component defined here would be a new type on
+  // every render, remounting the buttons mid-press (dropped taps and holds on phones)
+  const dbtn = (d: Dir, label: string) => (
+    <button key={label} onPointerDown={(e) => { e.preventDefault(); hold(d); }} onPointerUp={() => hold(null)} onPointerLeave={() => hold(null)} onPointerCancel={() => hold(null)}>{label}</button>
   );
   const r = run.current;
   const carried = runValue(r, hud.carried), banked = runValue(r, hud.banked);
@@ -221,8 +223,8 @@ export function MineGame({ onDone, record, ...params }: Props) {
       <div className="energy"><div className={pct < 0.25 ? 'low' : ''} style={{ width: `${pct * 100}%` }} /><span>🫁 {Math.ceil(hud.energy)}/{r.maxEnergy}</span></div>
       <canvas ref={canvas} width={W * T} height={VIEW_ROWS * T} onClick={onClick} className="mine-canvas" />
       <div className="dpad">
-        <DBtn d={[0, -1]} label="▲" />
-        <div><DBtn d={[-1, 0]} label="◀" /><DBtn d={[0, 1]} label="▼" /><DBtn d={[1, 0]} label="▶" /></div>
+        {dbtn([0, -1], '▲')}
+        <div>{dbtn([-1, 0], '◀')}{dbtn([0, 1], '▼')}{dbtn([1, 0], '▶')}</div>
       </div>
       {msg && <p className="good">{msg}</p>}
       {hud.failed && <p className="err">😵 You passed out! Lost {fmtDelta(runValue(r, hud.lost)) || 'nothing'} — only deposited loot is safe.</p>}
