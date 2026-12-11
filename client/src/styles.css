@@ -146,3 +146,8 @@ button:disabled, button.secondary:disabled, .seed:disabled, .seed.on:disabled {
 .rainfx { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .rainfx i { position: absolute; top: -20px; width: 2px; height: 16px; border-radius: 2px; background: linear-gradient(transparent, #6fa3c7cc); animation: rainfall linear infinite; }
 @keyframes rainfall { to { transform: translate(-30px, 900px); } }
+
+/* Card title from the UI kit */
+.card-title { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; border-bottom: 1px solid #ecdfcc; padding-bottom: 0.45rem; margin-bottom: 0.25rem; }
+.card-title h3 { margin: 0; font-size: 0.82rem; letter-spacing: 0.06em; text-transform: uppercase; color: #8a5a35; }
+.card-title h3 small { text-transform: none; letter-spacing: 0; font-size: 0.8rem; }

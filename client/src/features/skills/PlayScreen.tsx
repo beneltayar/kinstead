@@ -1,0 +1,26 @@
+// Full-screen mini-game for a skill at a tier; reports the run back through onDone.
+import {
+  RECIPES, SKILL_ICON, TIERS, craftResult, effLevel, maxCrafts, mineDepth, stats, type RunResult, type Skill,
+} from '../../../../shared/game.ts';
+import type { Ctx } from '../../App.tsx';
+import { MineGame } from '../../minigames/MineGame.tsx';
+import { Smelting } from '../../minigames/Smelting.tsx';
+import { Grinding } from '../../minigames/Grinding.tsx';
+import { Smithing } from '../../minigames/Smithing.tsx';
+import { Cooking } from '../../minigames/Cooking.tsx';
+
+const CRAFT_GAMES: Partial<Record<Skill, typeof Smelting>> = { smelting: Smelting, grinding: Grinding, blacksmithing: Smithing, cooking: Cooking };
+
+export function PlayScreen({ ctx, skill, tier, onDone }: { ctx: Ctx; skill: Skill; tier: number; onDone: (r: RunResult) => void }) {
+  const { town, me, now } = ctx;
+  const st = stats(town, me.id, now);
+  const Craft = CRAFT_GAMES[skill];
+  const max = RECIPES[skill] ? maxCrafts(town.resources, RECIPES[skill]!) : 0;
+  return (
+    <div className="game-screen">
+      <div className="row"><h2>{SKILL_ICON[skill]} {skill} — {TIERS[tier].name}</h2></div>
+      {skill === 'mining' && <MineGame tier={tier} stats={st} depth={mineDepth(effLevel(town.buildings.mine, now))} onDone={onDone} />}
+      {Craft && <Craft tier={tier} max={max} onDone={(n) => onDone(craftResult(skill, tier, n, st[`yield.${skill}`]))} />}
+    </div>
+  );
+}
