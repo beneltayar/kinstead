@@ -114,6 +114,7 @@ export function MineGame({ tier, pick, swing, stride, level, onDone }: Props) {
     const d = (st.dmg.get(key) ?? 0) + pickaxePower(pick);
     if (d >= HP[t]) {
       st.grid[ty][tx] = Tile.Air;
+      st.nextMove = Math.max(st.nextMove, now + moveMs); // stepping into the hole is a separate, later tick
       st.dmg.delete(key);
       const loot = LOOT[t];
       if (loot) setRaw((r) => ({ ...r, [loot]: (r[loot] ?? 0) + 1 }));
@@ -154,7 +155,7 @@ export function MineGame({ tier, pick, swing, stride, level, onDone }: Props) {
       if (secs !== leftRef.current) { leftRef.current = secs; setLeft(secs); }
       if (secs === 0) st.over = true;
       // gravity every few frames
-      if (frame % 5 === 0 && !solid(st.px, st.py + 1) && !st.ladders.has(`${st.px},${st.py}`)) st.py++;
+      if (frame % 5 === 0 && tnow >= st.nextMove && !solid(st.px, st.py + 1) && !st.ladders.has(`${st.px},${st.py}`)) st.py++;
       const dep = Math.max(0, st.py - SURFACE + 1);
       if (dep !== depthRef.current) { depthRef.current = dep; setDepth(dep); }
       const targetCam = Math.max(0, Math.min(H - VIEW_ROWS, st.py - 5)) * T;
