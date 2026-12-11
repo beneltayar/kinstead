@@ -13,10 +13,9 @@ export function ProjectsCard({ ctx }: { ctx: Ctx }) {
   const name = (id: string) => town.players.find((p) => p.id === id)?.name ?? '?';
   return (
     <Card title="🏗️ Town projects" sub="big goals for everyone — each one finished helps the whole town forever">
-      {PROJECT_IDS.map((id) => {
+      {PROJECT_IDS.filter((id) => th >= PROJECTS[id].townhall).map((id) => {
         const d = PROJECTS[id];
         const p = projectOf(town, id);
-        if (th < d.townhall) return <p key={id} className="muted">🔒 {d.icon} {d.name} — Town Hall {d.townhall}</p>;
         const top = Object.entries(p.by).sort((a, b) => b[1] - a[1]).map(([pid, pts]) => `${name(pid)} ${Math.round(pts / Object.keys(d.needs).length)}%`).join(' · ');
         return (
           <div key={id} className={`project ${isDone(town, id) ? 'done' : ''}`}>
@@ -54,6 +53,9 @@ export function ProjectsCard({ ctx }: { ctx: Ctx }) {
           </div>
         );
       })}
+      {[...new Set(PROJECT_IDS.map((id) => PROJECTS[id].townhall))].filter((lvl) => lvl > th).map((lvl) => (
+        <p key={lvl} className="muted">🔒 Town Hall {lvl}: {PROJECT_IDS.filter((id) => PROJECTS[id].townhall === lvl).map((id) => `${PROJECTS[id].icon} ${PROJECTS[id].name}`).join(' · ')}</p>
+      ))}
     </Card>
   );
 }
