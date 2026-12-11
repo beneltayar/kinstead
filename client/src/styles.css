@@ -105,21 +105,23 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 .mine-canvas { width: min(100%, 560px); image-rendering: pixelated; border-radius: 10px; border: 4px solid #3b2f24; touch-action: none; }
 .dpad { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .dpad button { width: 52px; height: 44px; margin: 0 2px; background: #6b5a48; }
-.tile { width: 70px; height: 70px; font-size: 2rem; background: var(--card); border: 2px solid #d8c8b3; color: inherit; }
-.bar { position: relative; width: min(500px, 90vw); height: 36px; background: #3b2f24; border-radius: 8px; overflow: hidden; }
-.zone { position: absolute; top: 0; bottom: 0; background: #f2a43a; box-shadow: 0 0 12px #f2a43a; }
-.needle { position: absolute; top: 0; bottom: 0; width: 4px; background: white; transform: translateX(-2px); }
-.thermo { position: relative; width: 56px; height: 240px; background: #3b2f24; border-radius: 28px; overflow: hidden; border: 4px solid #5a4330; }
+.tile { width: 70px; height: 70px; font-size: 2rem; background: linear-gradient(#fffaf2, #f1e4cf); border: 2px solid #c9b48f; border-radius: 14px; box-shadow: 0 3px 0 #b8a07a; color: inherit; }
+.tile:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #b8a07a; }
+.bar { position: relative; width: min(500px, 90vw); height: 40px; background: linear-gradient(#4a3a2e, #2e241c); border-radius: 10px; overflow: hidden; border: 3px solid #6b4a2f; box-shadow: inset 0 3px 6px #0006; }
+.zone { position: absolute; top: 0; bottom: 0; background: linear-gradient(#ffb24a, #e0752d); box-shadow: 0 0 14px #f2a43a; }
+.needle { position: absolute; top: -2px; bottom: -2px; width: 6px; background: #fffaf2; border: 1px solid #3b2f24; border-radius: 3px; transform: translateX(-3px); }
+.thermo { position: relative; width: 56px; height: 240px; background: linear-gradient(90deg, #2e241c, #4a3a2e 50%, #2e241c); border-radius: 28px; overflow: hidden; border: 4px solid #8a6240; box-shadow: inset 0 3px 8px #0008, 0 3px 0 #5a4330; }
 .tzone { position: absolute; left: 0; right: 0; background: #f2a43a66; box-shadow: 0 0 10px #f2a43a; }
-.tfill { position: absolute; bottom: 0; left: 14px; right: 14px; background: #d9534f; border-radius: 10px 10px 0 0; }
-.tfill.hot { background: #ffcf4a; }
-.mill { position: relative; width: 220px; height: 220px; cursor: pointer; touch-action: manipulation; }
-.mill .stone { position: absolute; inset: 20px; border-radius: 50%; background: radial-gradient(circle, #b9b4ad 0 18%, #9c968e 19% 60%, #8a847c 61%); border: 6px solid #6b655e; }
-.mill .marker { position: absolute; top: -4px; left: 50%; width: 14px; height: 30px; margin-left: -7px; background: #c0713a; border-radius: 6px; }
-.mill .notch { position: absolute; top: 0; left: 50%; width: 3px; height: 30px; margin-left: -1.5px; background: #3b2f24; transform-origin: 50% 110px; }
-.recipe { display: flex; gap: 0.5rem; font-size: 2.2rem; background: var(--card); padding: 0.5rem 1rem; border-radius: 12px; }
+.tfill { position: absolute; bottom: 0; left: 14px; right: 14px; background: linear-gradient(90deg, #b2412f, #e86a50, #b2412f); border-radius: 10px 10px 0 0; }
+.tfill.hot { background: linear-gradient(90deg, #f2a43a, #fff0a0, #f2a43a); box-shadow: 0 0 12px #ffcf4a; }
+.mill { position: relative; width: 220px; height: 220px; cursor: pointer; touch-action: manipulation; border-radius: 50%; background: radial-gradient(circle, #c9a77a 0 60%, #a9824f 61% 70%, transparent 71%); }
+.mill .stone { position: absolute; inset: 20px; border-radius: 50%; border: 6px solid #6b655e; box-shadow: 0 4px 0 #4f4a44, inset 0 -6px 10px #0003;
+  background: radial-gradient(circle, #5a544c 0 7%, #c4bfb7 8% 18%, transparent 19%), repeating-conic-gradient(#a8a29a 0 10deg, #99938b 10deg 20deg); }
+.mill .marker { position: absolute; top: -4px; left: 50%; width: 14px; height: 30px; margin-left: -7px; background: linear-gradient(#e08a3a, #b0602a); border: 2px solid #3b2f24; border-radius: 6px; }
+.mill .notch { position: absolute; top: 0; left: 50%; width: 4px; height: 30px; margin-left: -2px; background: #3b2f24; border-radius: 2px; transform-origin: 50% 110px; }
+.recipe { display: flex; gap: 0.5rem; font-size: 2.2rem; background: #fffaf2; padding: 0.5rem 1rem; border-radius: 14px; border: 2px dashed #c9b48f; box-shadow: 0 3px 0 #e2d3bb; }
 .recipe .done { opacity: 0.35; }
-.pantry { display: grid; grid-template-columns: repeat(3, 70px); gap: 8px; }
+.pantry { display: grid; grid-template-columns: repeat(3, 70px); gap: 8px; padding: 10px; background: #8a6240; border-radius: 16px; box-shadow: inset 0 3px 6px #0004; }
 
 .weather { font-size: 0.85rem; padding: 0.15rem 0.6rem; border-radius: 999px; background: #fff3c9; }
 .weather.rain { background: #cfe3f5; }
