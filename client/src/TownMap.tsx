@@ -182,7 +182,7 @@ export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) =>
         {PROJECT_IDS.filter((id) => isDone(town, id)).map((id) => {
           const [x, y] = PROJECT_POS[id];
           const p = iso(x, y);
-          return <text key={id} x={p.x} y={p.y} fontSize="30" textAnchor="middle">{PROJECTS[id].icon}</text>;
+          return <text key={id} x={p.x} y={p.y} fontSize="30" textAnchor="middle" className={id === 'fireworks' ? 'firework' : undefined}>{PROJECTS[id].icon}</text>;
         })}
         {/* forage spots: first to tap takes the item */}
         {forageLeft(town, now).map((id, spot) => {

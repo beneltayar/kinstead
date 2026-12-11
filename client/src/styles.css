@@ -203,3 +203,8 @@ button.small { padding: 0.25rem 0.55rem; font-size: 0.8rem; }
   .game button.big { width: 100%; min-height: 4rem; font-size: 1.3rem; }
   .game .tile { width: 22vw; height: 22vw; }
 }
+
+/* Founders festival: fireworks keep bursting over the town */
+.firework { transform-box: fill-box; transform-origin: center; animation: burst 2.4s ease-out infinite; }
+@keyframes burst { 0% { opacity: 0; transform: scale(0.3) translateY(10px); } 30% { opacity: 1; transform: scale(1.3) translateY(-30px); } 100% { opacity: 0; transform: scale(1.8) translateY(-40px); } }
+@media (prefers-reduced-motion: reduce) { .firework { animation: none; } }
