@@ -16,8 +16,8 @@ export interface Goal { icon: string; text: string; pct?: number; kind: 'now' | 
 export function goals(t: Town, me: Player, now: number): Goal[] {
   const out: Goal[] = [];
   // first steps for a new player
-  if (!me.xp.mining) out.push({ icon: '⛏️', text: 'Start here: dig in the mine, bring ore back up to the cart', kind: 'now', open: 'mine' });
-  if (!me.xp.farming) out.push({ icon: '🌱', text: 'Plant sprouts at the farm, water them, harvest', kind: 'now', open: 'farm' });
+  const untried = SKILLS.find((s) => !me.xp[s] && effLevel(t.buildings[SKILL_BUILDING[s]], now) > 0);
+  if (untried) out.push({ icon: SKILL_ICON[untried], text: `Start here: try the ${BUILDING_DEFS[SKILL_BUILDING[untried]].name} — ${BUILDING_DEFS[SKILL_BUILDING[untried]].blurb}`, kind: 'now', open: SKILL_BUILDING[untried] });
   // now (farm and mine needs already show on the map)
   const forage = forageLeft(t, now).filter(Boolean).length;
   if (forage) out.push({ icon: '🌿', text: `${forage} forage spot${forage > 1 ? 's' : ''} on the map`, kind: 'now' });
