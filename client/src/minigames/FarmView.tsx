@@ -30,36 +30,28 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
   const tap = (idx: number) => {
     const at = Date.now();
     const v = tileView(town.farm[idx].state, at, idx, town.code);
-    const oldRev = town.farm[idx].rev;
     if (mode === 'sprinkler') {
       act((t) => actions.sprinkler(t, meIn(t), idx, at).town,
-        (b) => { const r = actions.sprinkler(b, meIn(b), idx, at); return api.writeTile(b.code, r.tile, oldRev, r.cost); },
         '🚿 Sprinkler installed — this tile stays wet');
     } else if (v.s === 'wild') {
-      act((t) => actions.till(t, meIn(t), idx, at).town,
-        (b) => api.writeTile(b.code, actions.till(b, meIn(b), idx, at).tile, oldRev));
+      act((t) => actions.till(t, meIn(t), idx, at).town);
     } else if (v.s === 'tilled') {
-      act((t) => actions.plant(t, meIn(t), idx, seed, at).town,
-        (b) => { const r = actions.plant(b, meIn(b), idx, seed, at); return api.writeTile(b.code, r.tile, oldRev, r.cost); });
+      act((t) => actions.plant(t, meIn(t), idx, seed, at).town);
     } else if (v.s === 'growing' && v.ripe) {
       const r = actions.harvest(town, me, idx, at).result;
       act((t) => actions.harvest(t, meIn(t), idx, at).town,
-        (b) => { const h = actions.harvest(b, meIn(b), idx, at); return api.harvestTile(b, meIn(b), h.tile, oldRev, h.result); },
         `${fmtDelta(r.gain, '+')} · +${r.xp} xp`);
     } else if (v.s === 'growing' && !fert && !v.wet) {
       water(idx);
     } else if (v.s === 'growing' && fert) {
       act((t) => actions.fertilize(t, meIn(t), idx, at).town,
-        (b) => { const r = actions.fertilize(b, meIn(b), idx, at); return api.writeTile(b.code, r.tile, oldRev, r.cost); },
         '🧪 Fertilized — growing twice as fast');
     }
   };
 
   const water = (idx: number) => {
     const at = Date.now();
-    const oldRev = town.farm[idx].rev;
-    act((t) => actions.water(t, meIn(t), idx, at).town,
-      (b) => api.writeTile(b.code, actions.water(b, meIn(b), idx, at).tile, oldRev), '💧 Watered');
+    act((t) => actions.water(t, meIn(t), idx, at).town, '💧 Watered');
   };
   const dry = town.farm.filter((f) => {
     if (f.idx >= size) return false;
@@ -68,16 +60,7 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
   }).map((f) => f.idx);
   const waterAll = () => {
     const at = Date.now();
-    const revs = new Map(dry.map((i) => [i, town.farm[i].rev]));
-    act((t) => dry.reduce((acc, i) => actions.water(acc, meIn(acc), i, at).town, t),
-      async (b) => {
-        let cur = b;
-        for (const i of dry) {
-          const r = actions.water(cur, meIn(cur), i, at);
-          cur = r.town;
-          await api.writeTile(b.code, r.tile, revs.get(i)!).catch(() => {}); // someone else got it
-        }
-      }, `💧 Watered ${dry.length} tiles`);
+    act((t) => dry.reduce((acc, i) => actions.water(acc, meIn(acc), i, at).town, t), `💧 Watered ${dry.length} tiles`);
   };
   const raining = isRaining(town.code, now);
   const weatherIn = nextWeatherChange(town.code, now) - now;

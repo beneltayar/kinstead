@@ -4,7 +4,6 @@ import {
   bestMentor, fmtDelta, levelFromXp, maxCrafts, perkEffect, perkLevel, perkNextAt, perkUnlockLevel, stats, toolCost,
   xpForLevel, type Skill,
 } from '../../../../shared/game.ts';
-import * as api from '../../api.ts';
 import type { Ctx } from '../../App.tsx';
 import { Card, CostButton, ProgressBar } from '../../ui/kit.tsx';
 
@@ -45,8 +44,8 @@ export function ToolCard({ ctx, skill }: { ctx: Ctx; skill: Skill }) {
   const y = stats(town, me.id, now)[`yield.${skill}`];
   const upgrade = () => act(
     (t) => actions.upgradeTool(t, me.id, skill),
-    (before) => api.upgradeTool(before, before.players.find((p) => p.id === me.id)!, skill, cost),
     `${TOOL_NAMES[skill]} upgraded!`,
+    `${me.name} upgraded their ${TOOL_NAMES[skill]} to lv ${tool + 1}`,
   );
   return (
     <Card title={`🎒 Your ${TOOL_NAMES[skill]}`} sub={`personal · paid with ${TOOL_CURRENCIES[skill].map((r) => RES_ICON[r]).join(' ')} from other trades`}>

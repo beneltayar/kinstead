@@ -70,10 +70,15 @@ Costs as `Delta`, unlocks as `requires`. Prefer tuning a number in a table to ad
 - `npm run sim` is the pacing regression: note milestone days in the PR/commit when balance changes.
 - `?demo` (dev only) for UI checks with an in-memory town.
 
-## Migration plan from the current code (do incrementally, keep the game working)
-1. Add `players.state jsonb` + generic `entities(town_code, kind, key, state, rev)`; move xp/tools there.
-2. Introduce the action runner + generic sync; port actions one at a time, delete `api.ts` mirrors.
-3. Introduce `stats()`; route tools, perks, mentoring through it.
-4. Split `shared/game.ts` and `BuildingPanel.tsx` into `features/{town,mine,farm,crafting}`.
-5. Add the UI kit; replace ad-hoc cards/bars/buttons.
-6. Add vitest for core + each ported feature.
+## Where things are
+- `shared/game.ts` — public barrel; import rules from here.
+- `shared/core/stats.ts` — stat providers (add equipment/boosts here as a new provider).
+- `shared/registry.ts` — shared entity kinds (add a kind for a new shared object).
+- `client/src/api.ts` `persist()` — the only write path; actions never talk to Supabase.
+- `client/src/ui/kit.tsx` — Card, ProgressBar, CostButton.
+- `act(fn, toast?, feedLine?)` in `App.tsx` — how UI runs an action.
+
+## Still to do from the restructure
+- Move remaining feature UIs (`minigames/*`, `FarmView`) under `client/src/features/<name>/`.
+- Feature objects + `registry.ts` listing features (panels, sim bots), once there's a 3rd shared kind.
+- `minigames/` crafting games: one generic reflex-game shell with per-recipe parameters.

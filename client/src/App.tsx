@@ -69,12 +69,11 @@ function Lobby({ auth, onEnter }: { auth: AuthSession; onEnter: (code: string) =
   );
 }
 
-/** Apply a change on screen now; send its server copy (given the pre-action state) in the background. */
-export type Act = (
-  localFn: (t: Town) => Town,
-  serverFn: (before: Town) => Promise<unknown>,
-  msg?: string,
-) => boolean;
+/**
+ * Run a pure action: show the result now, save the difference in the background (api.persist).
+ * `msg` is a toast for you; `feed` is a line for the town feed.
+ */
+export type Act = (fn: (t: Town) => Town, msg?: string, feed?: string) => boolean;
 
 export interface Ctx { town: Town; me: Player; now: number; act: Act; flash: (m: string) => void }
 
@@ -108,16 +107,16 @@ function TownView({ code, userId, onLeave }: { code: string; userId: string; onL
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3000); };
 
-  const act: Act = (localFn, serverFn, msg) => {
+  const act: Act = (fn, msg, feed) => {
     const before = townRef.current;
     if (!before) return false;
     let next: Town;
-    try { next = localFn(before); } catch (e) { flash(`⚠️ ${(e as Error).message}`); return false; }
+    try { next = fn(before); } catch (e) { flash(`⚠️ ${(e as Error).message}`); return false; }
     show(next);
     if (msg) flash(msg);
     inFlight.current++;
     queue.current = queue.current
-      .then(() => serverFn(before))
+      .then(() => api.persist(before, next, userId, feed))
       .catch((e) => flash(`⚠️ ${e.message} — resyncing`))
       .finally(() => { inFlight.current--; refresh(); });
     return true;

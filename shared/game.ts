@@ -14,5 +14,6 @@ export * from './features/farm/defs.ts';
 export * from './features/farm/weather.ts';
 export * from './features/farm/actions.ts';
 export * from './features/mine/defs.ts';
+export * from './registry.ts';
 
 export const actions = { ...buildingActions, ...progressActions, ...farmActions };

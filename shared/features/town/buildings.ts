@@ -51,6 +51,7 @@ export interface Building {
   level: number; // target level (includes one under construction)
   readyAt: number; // ms; construction done when now >= readyAt
   lastCollected: number; // ms
+  rev?: number; // storage revision (compare-and-set)
 }
 
 export const isBuilding = (b: Building, now: number) => now < b.readyAt;

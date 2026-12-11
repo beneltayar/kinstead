@@ -1,7 +1,6 @@
 // Inside a building: composes the cards for that building and its skill.
 import { useState } from 'react';
 import { BUILDING_DEFS, actions, effLevel, fmtDelta, stats, type BuildingId, type RunResult, type Skill } from '../../shared/game.ts';
-import * as api from './api.ts';
 import type { Ctx } from './App.tsx';
 import { FarmView } from './minigames/FarmView.tsx';
 import { ConstructionCard, IdleCard, UnlocksCard } from './features/town/ConstructionCard.tsx';
@@ -24,7 +23,6 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
     const mm = stats(town, me.id, Date.now())[`xp.${s}`];
     act(
       (t) => actions.applyRun(t, me.id, s, r, mm),
-      (before) => api.applyRun(before, before.players.find((p) => p.id === me.id)!, s, r, mm),
       `${fmtDelta(r.gain, '+')} · +${Math.floor(r.xp * mm)} xp${mm > 1 ? ` (mentor ×${mm})` : ''}`,
     );
   };

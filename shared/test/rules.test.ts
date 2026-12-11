@@ -65,3 +65,16 @@ describe('mine engine', () => {
     expect(Object.keys(r.carried)).toHaveLength(0);
   });
 });
+
+import { changedEntities } from '../registry.ts';
+describe('generic sync diff', () => {
+  it('finds exactly the entities an action changed', () => {
+    const before = makeTown();
+    const after = actions.plant(before, before.players[0], 0, 'sprouts', T0).town;
+    const ch = changedEntities(before, after);
+    expect(ch.map((c) => `${c.row.kind}:${c.row.key}`)).toEqual(['farm:0']);
+    expect(ch[0].prevRev).toBe(0);
+    const up = changedEntities(before, actions.startUpgrade(before, 'mine', T0));
+    expect(up.map((c) => c.row.key)).toEqual(['mine']);
+  });
+});

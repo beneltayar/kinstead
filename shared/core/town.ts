@@ -9,6 +9,8 @@ export interface Player {
   name: string;
   xp: Record<Skill, number>;
   tools: Record<Skill, number>; // personal tool level per skill
+  /** Per-feature personal data (equipment, boosts, inventory…), keyed by feature id. */
+  state: Record<string, unknown>;
 }
 export interface FeedEntry { t: number; text: string }
 
@@ -24,8 +26,8 @@ export interface Town {
 }
 
 const zeroSkills = () => Object.fromEntries(SKILLS.map((s) => [s, 0])) as Record<Skill, number>;
-export function normalizePlayer(id: string, name: string, xp: object, tools: object): Player {
-  return { id, name, xp: { ...zeroSkills(), ...xp }, tools: { ...zeroSkills(), ...tools } };
+export function normalizePlayer(id: string, name: string, xp: object, tools: object, state: Record<string, unknown> = {}): Player {
+  return { id, name, xp: { ...zeroSkills(), ...xp }, tools: { ...zeroSkills(), ...tools }, state };
 }
 
 export function clone(t: Town): Town { return structuredClone(t); }

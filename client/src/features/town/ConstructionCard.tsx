@@ -3,7 +3,6 @@ import {
   BUILDING_DEFS, actions, buildDurationMs, effLevel, fmtDelta, isBuilding, isUnlocked, maxLevel, mineDepth,
   pendingProduction, upgradeCost, type BuildingId,
 } from '../../../../shared/game.ts';
-import * as api from '../../api.ts';
 import type { Ctx } from '../../App.tsx';
 import { fmtDur } from '../../TownMap.tsx';
 import { Card, CostButton, ProgressBar } from '../../ui/kit.tsx';
@@ -26,8 +25,8 @@ export function ConstructionCard({ ctx, id }: { ctx: Ctx; id: BuildingId }) {
     return <Card><p className="muted">{id === 'townhall' ? 'Max level reached.' : `Upgrade the Town Hall to go past level ${b.level}.`}</p></Card>;
   const upgrade = () => act(
     (t) => actions.startUpgrade(t, id, Date.now()),
-    (before) => api.startUpgrade(before, me, id, Date.now()),
     '🏗️ Construction started',
+    `${me.name} ${b.level === 0 ? `started building the ${def.name}` : `started upgrading the ${def.name} to lv ${b.level + 1}`} 🏗️`,
   );
   return (
     <Card title={`🏘️ ${b.level === 0 ? 'Build' : `Upgrade to level ${b.level + 1}`}`} sub="shared by the whole town">
@@ -56,8 +55,8 @@ export function IdleCard({ ctx, id }: { ctx: Ctx; id: BuildingId }) {
   const pending = pendingProduction(town.buildings[id], id, now);
   const collect = () => act(
     (t) => actions.collect(t, Date.now()).town,
-    (before) => api.collect(before, me, Date.now()),
     `Collected ${fmtDelta(pending, '+')}`,
+    `${me.name} collected ${fmtDelta(pending)}`,
   );
   return (
     <Card title="⛏️ Miners at work" sub={`shaft ${mineDepth(effLevel(town.buildings[id], now))}m deep`}>

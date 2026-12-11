@@ -1,0 +1,48 @@
+// Shared entities by kind: how town state maps to generic `entities` rows (kind, key, state, rev).
+// A new shared object (raid boss, market stall…) = add a kind here; no migration needed.
+import { BUILDINGS, type Building, type BuildingId } from './features/town/buildings.ts';
+import { FARM_TILES, type FarmTile, type TileState } from './features/farm/defs.ts';
+import type { Town } from './core/town.ts';
+
+export interface EntityRow { kind: string; key: string; state: unknown; rev: number }
+
+interface EntityKind {
+  /** Rows this kind keeps in the town (used to diff and to create missing rows). */
+  rows(t: Town): EntityRow[];
+  /** Default rows for a town that doesn't have them yet. */
+  defaults(): EntityRow[];
+  /** Put loaded rows into the town. */
+  load(t: Town, rows: EntityRow[]): void;
+}
+
+const building: EntityKind = {
+  rows: (t) => BUILDINGS.map((id) => {
+    const { rev, ...state } = t.buildings[id];
+    return { kind: 'building', key: id, state, rev: rev ?? 0 };
+  }),
+  defaults: () => BUILDINGS.map((id) => ({ kind: 'building', key: id, state: { level: 0, readyAt: 0, lastCollected: 0 }, rev: 0 })),
+  load: (t, rows) => {
+    for (const r of rows) if ((BUILDINGS as readonly string[]).includes(r.key))
+      t.buildings[r.key as BuildingId] = { ...(r.state as Omit<Building, 'rev'>), rev: r.rev };
+  },
+};
+
+const farm: EntityKind = {
+  rows: (t) => t.farm.map((f) => ({ kind: 'farm', key: String(f.idx), state: f.state, rev: f.rev })),
+  defaults: () => Array.from({ length: FARM_TILES }, (_, i) => ({ kind: 'farm', key: String(i), state: { s: 'wild' }, rev: 0 })),
+  load: (t, rows) => {
+    t.farm = rows.map((r): FarmTile => ({ idx: Number(r.key), state: r.state as TileState, rev: r.rev })).sort((a, b) => a.idx - b.idx);
+  },
+};
+
+export const ENTITY_KINDS: Record<string, EntityKind> = { building, farm };
+
+export const entityRows = (t: Town) => Object.values(ENTITY_KINDS).flatMap((k) => k.rows(t));
+
+/** Entities whose state changed between two towns (compared as JSON). */
+export function changedEntities(before: Town, after: Town): { row: EntityRow; prevRev: number }[] {
+  const prev = new Map(entityRows(before).map((r) => [`${r.kind}:${r.key}`, r]));
+  return entityRows(after)
+    .filter((r) => JSON.stringify(r.state) !== JSON.stringify(prev.get(`${r.kind}:${r.key}`)?.state))
+    .map((r) => ({ row: r, prevRev: prev.get(`${r.kind}:${r.key}`)?.rev ?? 0 }));
+}
