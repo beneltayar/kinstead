@@ -6,7 +6,7 @@
 import {
   BUILDINGS, BUILDING_DEFS, FARM_TILES, RECIPES, SEEDS, SKILLS, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN, TIERS,
   actions, bestMentor, canAfford, craftResult, effLevel, emptyResources, farmSize, fmtDelta, isBuilding, isUnlocked,
-  levelFromXp, maxCrafts, maxLevel, mineDepth, normalizePlayer, perkLevel, soilGrade, terrainAt, tileView, toolCost,
+  levelFromXp, maxCrafts, maxLevel, mineDepth, normalizePlayer, stats, soilGrade, terrainAt, tileView, toolCost,
   upgradeCost, workSlots,
   type BuildingId, type Delta, type Player, type RunResult, type SeedId, type Skill, type Town,
 } from '../shared/game.ts';
@@ -174,8 +174,8 @@ function playOnce(pid: string, skill: Skill, now: number): number {
   let r: RunResult, ms: number;
   if (skill === 'mining') {
     const samples = diveSamples({
-      tier, pick: p.tools.mining, swing: perkLevel('swing', p), stride: perkLevel('stride', p),
-      depth: mineDepth(effLevel(town.buildings.mine, now)), level: lvl,
+      tier, depth: mineDepth(effLevel(town.buildings.mine, now)),
+      stats: (({ swingMs, moveMs, pickPower, maxEnergy, 'yield.mining': y }) => ({ swingMs, moveMs, pickPower, maxEnergy, 'yield.mining': y }))(stats(town, pid, now)),
     });
     const s = samples[Math.floor(rng() * samples.length)];
     r = s.result; ms = s.ms + 10_000; // + walking in/out
@@ -185,10 +185,10 @@ function playOnce(pid: string, skill: Skill, now: number): number {
     const m = CRAFT_MODEL[skill](tier);
     const hit = HIT || HIT_BY_TIER[tier];
     const successes = Math.min(max, Math.round(m.attempts * hit * (0.85 + rng() * 0.3)));
-    r = craftResult(skill, tier, successes, p.tools[skill]);
+    r = craftResult(skill, tier, successes, stats(town, pid, now)[`yield.${skill}`]);
     ms = (m.secs + 10) * 1000;
   } else return 0;
-  const mm = bestMentor(town, pid, skill).mult;
+  const mm = stats(town, pid, now)[`xp.${skill}`];
   if (!tryDo(() => actions.applyRun(town, pid, skill, r, mm))) return 0;
   (playedBy[pid] ??= {})[skill] = ((playedBy[pid][skill] ?? 0) + ms);
   return ms;

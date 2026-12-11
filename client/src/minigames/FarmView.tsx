@@ -5,7 +5,7 @@ import { useState } from 'react';
 import {
   FARM_COLS, canAfford, harvestResult, FERTILIZER_COST, FERTILIZER_LEVEL, SEEDS, SOIL_NAMES, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN, actions,
   effLevel, farmSize, fmtDelta, isRaining, levelFromXp, nextWeatherChange, soilGrade, terrainAt, tileView, tillMs,
-  wateringMs, workSlots, perkLevel, type SeedId, type Town,
+  workSlots, perkLevel, stats, type SeedId, type Town,
 } from '../../../shared/game.ts';
 import * as api from '../api.ts';
 import type { Ctx } from '../App.tsx';
@@ -92,7 +92,7 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
         <span className={`weather ${raining ? 'rain' : ''}`}>
           {raining ? `🌧️ Raining${perkLevel('clouds', me) ? ` · stops in ${fmtDur(weatherIn)}` : ''}` : `☀️ Dry${perkLevel('forecast', me) ? ` · rain in ${fmtDur(weatherIn)}` : ''}`}
         </span>
-        <small>working {working}/{workSlots(lvl)} tiles · watering lasts {fmtDur(wateringMs(perkLevel('can', me)))}</small>
+        <small>working {working}/{workSlots(lvl)} tiles · watering lasts {fmtDur(stats(town, me.id, now).wateringMs)}</small>
         <button disabled={!dry.length} onClick={waterAll}>💧 Water all ({dry.length})</button>
       </div>
       <div className="seed-bar">
@@ -106,7 +106,7 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
               title={`Grows in ${fmtDur(s.growMs)} · base yield ${s.yield}🌾 · needs ${SOIL_NAMES[s.minSoil].toLowerCase()}+ ${fmtDelta(s.cost) && '· costs ' + fmtDelta(s.cost)}`}>
               {locked ? '🔒' : s.icon} {s.name}
               <small>{locked ? `lv ${s.minLevel}` : `${fmtDur(s.growMs)} · ${SOIL_NAMES[s.minSoil].split(' ')[0]}+ soil`}</small>
-              <small className="yield">→ {fmtDelta(harvestResult(id, s.minSoil, lvl, hoe).gain)}{fmtDelta(s.cost) && ` · costs ${fmtDelta(s.cost)}`}</small>
+              <small className="yield">→ {fmtDelta(harvestResult(id, s.minSoil, lvl, stats(town, me.id, now)['yield.farming']).gain)}{fmtDelta(s.cost) && ` · costs ${fmtDelta(s.cost)}`}</small>
             </button>
           );
         })}
@@ -151,7 +151,7 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
           }
           return (
             <button key={tile.idx} className={`ftile ${cls}`} onClick={() => tap(tile.idx)}
-              title={v.s === 'growing' ? `${SEEDS[v.seed].name} → ${fmtDelta(harvestResult(v.seed, soilGrade(v), lvl, hoe).gain)}` : td.name}>
+              title={v.s === 'growing' ? `${SEEDS[v.seed].name} → ${fmtDelta(harvestResult(v.seed, soilGrade(v), lvl, stats(town, me.id, now)['yield.farming']).gain)}` : td.name}>
               {v.spr && <span className="fspr">🚿</span>}
               <span className="ficon">{icon}</span>
               <span className="flabel">{label}</span>

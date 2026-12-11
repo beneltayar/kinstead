@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { actions, stats, xpForLevel, tileView, pendingProduction, buildDurationMs } from '../game.ts';
+import { act, createRun, tick } from '../features/mine/engine.ts';
+import { T0, makeTown } from './helpers.ts';
+
+describe('stats', () => {
+  it('base values for a new player', () => {
+    const s = stats(makeTown(), 'a', T0);
+    expect(s.swingMs).toBe(700);
+    expect(s.wateringMs).toBe(60_000);
+    expect(s['xp.mining']).toBe(1);
+  });
+  it('tools, perks and mentoring change stats', () => {
+    const t = makeTown();
+    t.players[0].tools.mining = 2;
+    t.players[0].xp.mining = xpForLevel(6); // swing perk lv 3
+    const a = stats(t, 'a', T0);
+    expect(a.pickPower).toBe(1.5);
+    expect(a.swingMs).toBe(Math.round(700 * 0.8 ** 3));
+    expect(stats(t, 'b', T0)['xp.mining']).toBe(3); // 5-level gap → ×3
+  });
+});
+
+describe('buildings', () => {
+  it('upgrade pays, takes time, then counts', () => {
+    const t = actions.startUpgrade(makeTown(), 'mine', T0);
+    expect(t.buildings.mine.level).toBe(2);
+    expect(t.resources.stone).toBeLessThan(1000);
+    expect(t.buildings.mine.readyAt).toBe(T0 + buildDurationMs('mine', 1));
+  });
+  it('idle production is never negative', () => {
+    const b = { level: 1, readyAt: T0, lastCollected: T0 + 5000 };
+    expect(pendingProduction(b, 'mine', T0)).toEqual({});
+  });
+});
+
+describe('farm', () => {
+  it('crops only grow while wet', () => {
+    let t = makeTown({ code: 'DRY' });
+    t = actions.plant(t, t.players[0], 0, 'sprouts', T0).town;
+    const v = tileView(t.farm[0].state, T0 + 10 * 60_000, 0, t.code);
+    // never watered: grows only during rain, if any
+    expect(v.s === 'growing' && (v.grownNow ?? 0) <= 40_000).toBe(true);
+    t = actions.water(t, t.players[0], 0, T0).town;
+    const w = tileView(t.farm[0].state, T0 + 60_000, 0, t.code);
+    expect(w.s === 'growing' && w.ripe).toBe(true);
+  });
+  it('harvest gives wheat and xp', () => {
+    let t = makeTown();
+    t = actions.plant(t, t.players[0], 0, 'sprouts', T0).town;
+    t = actions.sprinkler({ ...t, players: t.players.map((p) => ({ ...p, xp: { ...p.xp, farming: xpForLevel(3) } })) }, { ...t.players[0], xp: { ...t.players[0].xp, farming: xpForLevel(3) } }, 0, T0).town;
+    const r = actions.harvest(t, t.players[0], 0, T0 + 41_000);
+    expect(r.result.gain.wheat).toBeGreaterThan(0);
+    expect(r.town.players[0].xp.farming).toBeGreaterThan(t.players[0].xp.farming);
+  });
+});
+
+describe('mine engine', () => {
+  const s = { swingMs: 700, moveMs: 400, pickPower: 0.5, maxEnergy: 100, 'yield.mining': 1 };
+  it('passing out loses the backpack', () => {
+    const r = createRun({ tier: 0, depth: 26, stats: s, seed: 1 }, 0);
+    let now = 0;
+    while (!r.over && now < 600_000) { now += 50; act(r, 0, 1, now); tick(r, now); }
+    expect(r.failed).toBe(true);
+    expect(Object.keys(r.carried)).toHaveLength(0);
+  });
+});

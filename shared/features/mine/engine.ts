@@ -2,9 +2,8 @@
 // pacing simulator (headless bot). Time is passed in as `now` (ms) so the simulator can run a
 // virtual clock.
 import {
-  TIERS, ENERGY_PER_SECOND, ENERGY_PER_STEP, ENERGY_PER_SWING, depthDrain, mineMaxEnergy, moveCooldownMs,
-  pickaxePower, swingCooldownMs, toolBonus, type Delta, type RunResult,
-} from './game.ts';
+  TIERS, ENERGY_PER_SECOND, ENERGY_PER_STEP, ENERGY_PER_SWING, depthDrain, type Delta, type RunResult, type Stats,
+} from '../../game.ts';
 
 export const MINE_W = 14;
 export const MINE_H = 90;
@@ -49,11 +48,9 @@ export function generate(tier: number, seed: number, maxDepth: number): Tile[][]
 
 export interface MineParams {
   tier: number;
-  pick: number; // pickaxe level
-  swing: number; // swing-speed perk level
-  stride: number; // footwork perk level
   depth: number; // max depth (from shared Mine level)
-  level: number; // mining skill level
+  /** The player's stats that matter underground (from stats()). */
+  stats: Pick<Stats, 'swingMs' | 'moveMs' | 'pickPower' | 'maxEnergy' | 'yield.mining'>;
   seed?: number;
 }
 
@@ -75,13 +72,13 @@ export interface MineRun {
 }
 
 export function createRun(p: MineParams, now: number): MineRun {
-  const maxEnergy = mineMaxEnergy(p.level);
+  const maxEnergy = Math.round(p.stats.maxEnergy);
   return {
     p,
     grid: generate(p.tier, p.seed ?? Math.floor(Math.random() * 1000), p.depth),
     dmg: new Map(), ladders: new Set(),
     px: START_X, py: SURFACE - 1, facing: 1,
-    swingMs: swingCooldownMs(p.swing), moveMs: moveCooldownMs(p.stride),
+    swingMs: p.stats.swingMs, moveMs: p.stats.moveMs,
     nextSwing: 0, nextMove: 0, nextFall: 0,
     energy: maxEnergy, maxEnergy, lastT: now,
     carried: {}, carriedXp: 0, banked: {}, bankedXp: 0,
@@ -117,7 +114,7 @@ export function act(r: MineRun, dx: number, dy: number, now: number): ActResult 
   r.nextSwing = now + r.swingMs;
   spend(r, ENERGY_PER_SWING);
   const key = `${tx},${ty}`;
-  const d = (r.dmg.get(key) ?? 0) + pickaxePower(r.p.pick);
+  const d = (r.dmg.get(key) ?? 0) + r.p.stats.pickPower;
   if (d < HP[t]) { r.dmg.set(key, d); return { kind: 'swing' }; }
   r.grid[ty][tx] = Tile.Air;
   r.nextMove = Math.max(r.nextMove, now + r.moveMs); // stepping into the hole is a later tick
@@ -154,7 +151,7 @@ export function tick(r: MineRun, now: number): { deposited?: boolean; failed?: b
 
 /** What leaving the mine pays out: only deposited loot, with tier and pickaxe bonuses. */
 export function runValue(r: MineRun, raw: Record<string, number>): Delta {
-  const mult = TIERS[r.p.tier].rewardMult * toolBonus(r.p.pick);
+  const mult = TIERS[r.p.tier].rewardMult * r.p.stats['yield.mining'];
   return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Math.floor(v * mult)]));
 }
 export function runResult(r: MineRun): RunResult {

@@ -1,6 +1,6 @@
 // Headless mining bot: plays real dives with the shared mine engine on a virtual clock.
 import { ENERGY_PER_SECOND, ENERGY_PER_STEP, depthDrain, type RunResult } from '../shared/game.ts';
-import { START_X, STATION_X, SURFACE, Tile, act, createRun, depthOf, runResult, tick, type MineParams } from '../shared/mine.ts';
+import { START_X, STATION_X, SURFACE, Tile, act, createRun, depthOf, runResult, tick, type MineParams } from '../shared/features/mine/engine.ts';
 
 export interface DiveSample { result: RunResult; ms: number; failed: boolean }
 

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import {
   BUILDING_DEFS, RECIPES, SKILL_ICON, TIERS, TOOL_NAMES, actions, buildDurationMs, canAfford, effLevel, fmtDelta,
   isBuilding, isUnlocked, levelFromXp, maxCrafts, maxLevel, bestMentor, pendingProduction, toolBonus, toolCost,
-  upgradeCost, xpForLevel, craftResult, PERKS, PERK_DEFS, perkEffect, perkLevel, perkNextAt, perkUnlockLevel, ONE_SHOT_PERKS, mineDepth, TOOL_CURRENCIES, RES_ICON, type BuildingId, type RunResult, type Skill,
+  upgradeCost, xpForLevel, craftResult, PERKS, PERK_DEFS, perkEffect, perkLevel, perkNextAt, perkUnlockLevel, ONE_SHOT_PERKS, mineDepth, stats, TOOL_CURRENCIES, RES_ICON, type BuildingId, type RunResult, type Skill,
 } from '../../shared/game.ts';
 import * as api from './api.ts';
 import type { Ctx } from './App.tsx';
@@ -30,7 +30,8 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
   const startPlay = (tier: number) => { setPlaying(tier); setFullscreen(true); };
   const endPlay = () => { setPlaying(null); setFullscreen(false); };
 
-  const mentorMult = (s: Skill) => bestMentor(town, me.id, s).mult;
+  const st = stats(town, me.id, now);
+  const mentorMult = (s: Skill) => st[`xp.${s}`];
 
   const finishRun = (s: Skill, r: RunResult) => {
     endPlay();
@@ -44,14 +45,13 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
   };
 
   if (skill && playing !== null) {
-    const tool = me.tools[skill];
     const tier = playing;
-    const craft = (successes: number) => finishRun(skill, craftResult(skill, tier, successes, tool));
+    const craft = (successes: number) => finishRun(skill, craftResult(skill, tier, successes, st[`yield.${skill}`]));
     const max = RECIPES[skill] ? maxCrafts(town.resources, RECIPES[skill]!) : 0;
     return (
       <div className="game-screen">
         <div className="row"><h2>{SKILL_ICON[skill]} {skill} — {TIERS[tier].name}</h2></div>
-        {skill === 'mining' && <MineGame tier={tier} pick={tool} swing={perkLevel('swing', me)} stride={perkLevel('stride', me)} depth={mineDepth(lvl)} level={levelFromXp(me.xp.mining)} onDone={(r) => finishRun('mining', r)} />}
+        {skill === 'mining' && <MineGame tier={tier} stats={st} depth={mineDepth(lvl)} onDone={(r) => finishRun('mining', r)} />}
         {skill === 'smelting' && <Smelting tier={tier} max={max} onDone={craft} />}
         {skill === 'grinding' && <Grinding tier={tier} max={max} onDone={craft} />}
         {skill === 'blacksmithing' && <Smithing tier={tier} max={max} onDone={craft} />}
