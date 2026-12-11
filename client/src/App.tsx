@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session as AuthSession } from '@supabase/supabase-js';
-import { RESOURCES, RES_ICON, type BuildingId, type Player, type Town, inv, withBumpedRevs } from '../../shared/game.ts';
+import { RESOURCES, RES_ICON, type BuildingId, type Player, type Town, inv, fieldCounts, withBumpedRevs } from '../../shared/game.ts';
 import * as api from './api.ts';
 import { Card } from './ui/kit.tsx';
 import { BagPanel } from './features/items/BagPanel.tsx';
@@ -121,6 +121,13 @@ function TownView({ code, userId, onLeave }: { code: string; userId: string; onL
       .finally(() => { inFlight.current--; refresh(); });
     return true;
   };
+
+  // ripe crops on the tab title and the installed app's icon badge
+  useEffect(() => {
+    const n = town?.players.some((p) => p.id === userId) ? fieldCounts(town, userId, Date.now()).ripe : 0;
+    document.title = n ? `(${n}) Kinstead` : 'Kinstead';
+    if (n) navigator.setAppBadge?.(n).catch(() => {}); else navigator.clearAppBadge?.().catch(() => {});
+  });
 
   if (!town) return <div className="lobby">Loading…</div>;
   const me = town.players.find((p) => p.id === userId);

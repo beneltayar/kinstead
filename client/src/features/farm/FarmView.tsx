@@ -24,7 +24,7 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
     setMode(v ? 'fert' : 'plant');
   };
   const lvl = levelFromXp(me.xp.farming);
-  const hoe = me.tools.farming;
+  const hoe = stats(town, me.id, now).hoe;
   const size = farmSize(effLevel(town.buildings.farm, now));
   const meIn = (t: Town) => t.players.find((p) => p.id === me.id)!;
 

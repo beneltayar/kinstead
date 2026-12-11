@@ -10,8 +10,9 @@ import { STORAGE_SLOTS, fits, invMut, removeItems } from '../items/inventory.ts'
 import { earnWages, storageOf } from '../items/actions.ts';
 import {
   FERTILIZER_COST, FERTILIZER_LEVEL, SEED_RETURN, SEEDS, SOIL_NAMES, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN,
-  terrainAt, tillMs, workSlots, type SeedId, type TileState,
+  farmSize, terrainAt, tillMs, workSlots, type SeedId, type TileState,
 } from './defs.ts';
+import { effLevel } from '../town/buildings.ts';
 import { settle, soilGrade, tileView } from './weather.ts';
 
 type Growing = Extract<TileState, { s: 'growing' }>;
@@ -27,6 +28,21 @@ export function harvestResult(seed: SeedId, grade: number, farmingLevel: number,
     cost: {},
     xp: Math.round(4 + 12 * Math.sqrt(def.growMs / 60_000)), // diminishing: long crops are mostly about yield
   };
+}
+
+/** What the field needs right now (map banner, app badge). `wild` = land your hoe can clear. */
+export function fieldCounts(t: Town, meId: string, now: number) {
+  const size = farmSize(effLevel(t.buildings.farm, now)), hoe = stats(t, meId, now).hoe;
+  const c = { ripe: 0, dry: 0, empty: 0, wild: 0 };
+  for (const f of t.farm) {
+    if (f.idx >= size) continue;
+    const v = tileView(f.state, now, f.idx, t.code);
+    if (v.s === 'growing' && v.ripe) c.ripe++;
+    else if ((v.s === 'growing' || v.s === 'tilled') && !v.wet) c.dry++;
+    if (v.s === 'tilled') c.empty++;
+    if (v.s === 'wild' && hoe >= TERRAIN[terrainAt(f.idx)].hoe) c.wild++;
+  }
+  return c;
 }
 
 export const farmActions = {

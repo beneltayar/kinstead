@@ -1,7 +1,7 @@
 // 2.5D isometric town map drawn in SVG. Click a building to enter it.
 import {
-  BUILDINGS, BUILDING_DEFS, effLevel, isBuilding, isUnlocked, pendingProduction, fmtDelta, farmSize, tileView, terrainAt, TERRAIN,
-  actions, forageLeft, goals, item, PROJECTS, PROJECT_IDS, isDone, type ProjectId,
+  BUILDINGS, BUILDING_DEFS, effLevel, isBuilding, isUnlocked, pendingProduction, fmtDelta,
+  actions, fieldCounts, forageLeft, goals, item, PROJECTS, PROJECT_IDS, isDone, type ProjectId,
   type Town, type Player,
   type BuildingId,
 } from '../../shared/game.ts';
@@ -9,16 +9,7 @@ import type { Ctx } from './App.tsx';
 
 /** What the shared field needs right now, as icon+count chips for the map banner. */
 function farmNeeds(town: Town, me: Player, now: number): string {
-  const size = farmSize(effLevel(town.buildings.farm, now));
-  let ripe = 0, dry = 0, empty = 0, wild = 0;
-  for (const f of town.farm) {
-    if (f.idx >= size) continue;
-    const v = tileView(f.state, now, f.idx, town.code);
-    if (v.s === 'growing' && v.ripe) ripe++;
-    else if ((v.s === 'growing' || v.s === 'tilled') && !v.wet) dry++;
-    if (v.s === 'tilled') empty++;
-    if (v.s === 'wild' && me.tools.farming >= TERRAIN[terrainAt(f.idx)].hoe) wild++;
-  }
+  const { ripe, dry, empty, wild } = fieldCounts(town, me.id, now);
   return [ripe && `🧺${ripe}`, dry && `💧${dry}`, empty && `🌱${empty}`, wild && `⛏️${wild}`].filter(Boolean).join(' ');
 }
 
