@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session as AuthSession } from '@supabase/supabase-js';
-import { RESOURCES, RES_ICON, type BuildingId, type Player, type Town, inv, fieldCounts, withBumpedRevs } from '../../shared/game.ts';
+import { RESOURCES, RES_ICON, type BuildingId, type Player, type Town, inv, fieldCounts, withBumpedRevs, BUILDINGS, fmtDelta, pendingProduction, sumDelta } from '../../shared/game.ts';
 import * as api from './api.ts';
 import { Card } from './ui/kit.tsx';
 import { BagPanel } from './features/items/BagPanel.tsx';
@@ -124,6 +124,15 @@ function TownView({ code, userId, onLeave }: { code: string; userId: string; onL
       .finally(() => { inFlight.current--; refresh(); });
     return true;
   };
+
+  // welcome back: what the town made while you were away (once per load)
+  const greeted = useRef(false);
+  useEffect(() => {
+    if (!town || greeted.current) return;
+    greeted.current = true;
+    const made = sumDelta(...BUILDINGS.map((id) => pendingProduction(town, id, Date.now())));
+    if (Object.keys(made).length) flash(`🏘️ While you were away the town made ${fmtDelta(made, '+')} — collect it at the buildings`);
+  }, [town]);
 
   // ripe crops on the tab title and the installed app's icon badge
   useEffect(() => {
