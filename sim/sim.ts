@@ -7,7 +7,7 @@ import {
   BUILDINGS, BUILDING_DEFS, FARM_TILES, RECIPES, SEEDS, SKILLS, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN, TIERS,
   actions, bestMentor, canAfford, craftResult, effLevel, emptyResources, farmSize, fmtDelta, isBuilding, isUnlocked,
   levelFromXp, maxCrafts, maxLevel, mineDepth, normalizePlayer, stats, CRAFT_RUN, SKILL_BUILDING, TOOL_SKILLS, SLOTS, CRAFTS, BAG_SLOTS, inv, item, fits, forageLeft, soilGrade, terrainAt, tileView, toolCost,
-  upgradeCost, workSlots, PROJECTS, PROJECT_IDS, isDone, isResource, projectOf,
+  upgradeCost, workSlots, dailyVein, PROJECTS, PROJECT_IDS, isDone, isResource, projectOf,
   type BuildingId, type Delta, type Player, type RunResult, type SeedId, type Skill, type Town,
 } from '../shared/game.ts';
 import { cacheSize, diveSamples } from './mineBot.ts';
@@ -202,6 +202,7 @@ function playOnce(pid: string, skill: Skill, now: number): number {
   if (skill === 'mining') {
     const samples = diveSamples({
       tier, depth: mineDepth(effLevel(town.buildings.mine, now)), bagFree: 4,
+      vein: dailyVein(town.code, now, mineDepth(effLevel(town.buildings.mine, now))),
       stats: (({ swingMs, moveMs, pickPower, maxEnergy, 'yield.mining': y }) => ({ swingMs, moveMs, pickPower, maxEnergy, 'yield.mining': y }))(stats(town, pid, now)),
     });
     const s = samples[Math.floor(rng() * samples.length)];
