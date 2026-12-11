@@ -54,15 +54,6 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
     const at = Date.now();
     act((t) => actions.water(t, meIn(t), idx, at).town, '💧 Watered');
   };
-  const dry = town.farm.filter((f) => {
-    if (f.idx >= size) return false;
-    const v = tileView(f.state, now, f.idx, town.code);
-    return (v.s === 'growing' && !v.ripe || v.s === 'tilled') && !v.wet;
-  }).map((f) => f.idx);
-  const waterAll = () => {
-    const at = Date.now();
-    act((t) => dry.reduce((acc, i) => actions.water(acc, meIn(acc), i, at).town, t), `💧 Watered ${dry.length} tiles`);
-  };
   const raining = isRaining(town.code, now);
   const weatherIn = nextWeatherChange(town.code, now) - now;
   const name = (id: string) => town.players.find((p) => p.id === id)?.name ?? '?';
@@ -76,7 +67,6 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
       {raining && <div className="rainfx" aria-hidden>{Array.from({ length: 40 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i * 0.137) % 1}s`, animationDuration: `${0.6 + ((i * 7) % 5) / 10}s` }} />)}</div>}
       <div className="row">
         <small>working {working}/{workSlots(lvl)} tiles · watering lasts {fmtDur(stats(town, me.id, now).wateringMs)}</small>
-        <button disabled={!dry.length} onClick={waterAll}>💧 Water all ({dry.length})</button>
       </div>
       <div className="seed-bar">
         {(Object.keys(SEEDS) as SeedId[]).map((id) => {
