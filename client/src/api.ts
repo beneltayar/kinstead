@@ -165,7 +165,13 @@ export async function persist(before: Town, after: Town, meId: string, feed?: st
 
   const b = before.players.find((p) => p.id === meId), a = after.players.find((p) => p.id === meId);
   if (a && b && JSON.stringify([a.xp, a.tools, a.state]) !== JSON.stringify([b.xp, b.tools, b.state])) {
-    check(await sb.from('members').update({ xp: a.xp, tools: a.tools, state: a.state }).eq('town_code', code).eq('user_id', meId));
+    // a plain overwrite, so safe to retry on a flaky phone connection (unlike add_res)
+    for (let tries = 0; ; tries++) {
+      const r = await sb.from('members').update({ xp: a.xp, tools: a.tools, state: a.state }).eq('town_code', code).eq('user_id', meId);
+      if (!r.error) break;
+      if (tries >= 3) throw new Error(r.error.message);
+      await new Promise((ok) => setTimeout(ok, 1000 * 2 ** tries));
+    }
     for (const s of SKILLS) {
       const l0 = levelFromXp(b.xp[s]), l1 = levelFromXp(a.xp[s]);
       if (l1 > l0) await log(code, `${a.name} reached ${SKILL_ICON[s]} ${s} level ${l1} 🎉`);
