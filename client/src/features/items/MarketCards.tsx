@@ -28,7 +28,7 @@ export function MarketCards({ ctx }: { ctx: Ctx }) {
           })}
         </div>
       </Card>
-      <Card title="💱 Sell for town coins" sub="everyone's 🪙 — spent on seeds and town supplies">
+      <Card title="💱 Sell for town coins" sub="everyone's 🪙 — spent on seeds, upgrades and town projects">
         <div className="item-grid">
           {(Object.keys(SELL_PRICE) as (keyof typeof SELL_PRICE)[]).map((r) => {
             const per = SELL_PRICE[r];
