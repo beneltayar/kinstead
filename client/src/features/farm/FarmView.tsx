@@ -3,7 +3,7 @@
 // for slower, bigger crops. Tap a tile to do the next thing it needs.
 import { useState } from 'react';
 import {
-  FARM_COLS, stillPerfect, canAfford, harvestResult, FERTILIZER_COST, FERTILIZER_LEVEL, SEEDS, SOIL_NAMES, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN, actions,
+  FARM_COLS, stillPerfect, canAfford, harvestResult, inSeason, SEASON_BONUS, FERTILIZER_COST, FERTILIZER_LEVEL, SEEDS, SOIL_NAMES, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN, actions,
   effLevel, farmSize, fmtDelta, isRaining, levelFromXp, nextWeatherChange, soilGrade, terrainAt, tileView, tillMs,
   workSlots, perkLevel, stats, type SeedId, type Town, inv, seedItem,
 } from '../../../../shared/game.ts';
@@ -81,6 +81,7 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
               {locked ? '🔒' : s.icon} {s.name} {!s.free && !locked && <span className="badge">{seeds}</span>}
               <small>{locked ? `lv ${s.minLevel}` : `${fmtDur(s.growMs)} · ${SOIL_NAMES[s.minSoil].split(' ')[0]}+ soil`}</small>
               <small className="yield">→ {fmtDelta(harvestResult(id, s.minSoil, lvl, stats(town, me.id, now)['yield.farming']).gain)}{broke && !locked && ' · no seeds'}</small>
+              {id === inSeason(now) && <small className="good">🌟 in season ×{SEASON_BONUS}</small>}
             </button>
           );
         })}
