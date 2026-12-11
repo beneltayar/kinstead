@@ -23,19 +23,26 @@ Owner: the "board" (you) · Maintained by: product/dev (Claude). Update this whe
 TH2 day 1 · TH3 day 3–4 · TH4 ~day 9 · TH5 ~day 20 · skill 10 in ~1 week · skill 20 in ~3–4 weeks.
 
 ## Roadmap
-### Now
-- [ ] Play-first building screens
-- [ ] Goals: "next goal" tracker on the map
-- [ ] Town projects: big shared multi-day goals that change the map (coin + resource sink)
-- [ ] Bounty board: daily orders for coins + wages
-- [ ] Records & rare finds: deepest dive, best harvest, geodes deep in the mine
+### Done
+- Play-first building screens · goals on the map (incl. first steps for new players)
+- Town projects (shared multi-day goals, permanent bonuses, main coin sink)
+- Personal-best runs · perfect crops · crafting games with perfect hits + streaks
+- Mine: visible depth layers, deep finds (nuggets/shards), gas pockets
+- Gear crafting upgrades what you wear · phone layout pass
+
+### Decided against (for now)
+- Bounty board: overlaps town projects; more code for little new fun.
+- "Do it all" buttons (water all…): convenience must be earned (sprinklers).
+- Feature-object framework: the entity registry is enough; add structure when it hurts.
+- Merging the crafting games into one shell: each game will evolve on its own.
 
 ### Next
-- Crafting mini-games: combo/perfect streaks, clearer feedback
-- Mine: deeper layers with distinct look and rewards; cave-ins as a risk
-- Farm: crop quality (perfect watering → bonus), seasonal crops
-- Raids (live co-op) — needs design
+- Endgame after Town Hall 5: coins pile up once projects are done (sim ~30k by day 22).
+  Ideas: town decorations bought with coins, a second project tier, prestige.
+- Crafting games: tune perfect-hit sizes once real players report back.
+- Farm: seasonal crops.
+- Raids (live co-op) — needs design.
 
 ### Later
-- Equipment stats beyond tools (rings/charms), cosmetics for houses
+- Equipment beyond tools (rings/charms), cosmetics for houses
 - Notifications ("your barley is ripe")
