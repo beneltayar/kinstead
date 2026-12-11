@@ -76,3 +76,17 @@ export function changedEntities(before: Town, after: Town): { row: EntityRow; pr
     .filter((r) => JSON.stringify(r.state) !== JSON.stringify(prev.get(`${r.kind}:${r.key}`)?.state))
     .map((r) => ({ row: r, prevRev: prev.get(`${r.kind}:${r.key}`)?.rev ?? 0 }));
 }
+
+/** The optimistic town after an action: every changed entity's rev +1, matching what persist
+ *  writes — so queued writes chain. Actions never touch rev themselves. */
+export function withBumpedRevs(before: Town, after: Town): Town {
+  const changed = changedEntities(before, after);
+  if (!changed.length) return after;
+  const t = structuredClone(after);
+  const bumped = new Map(changed.map(({ row, prevRev }) => [`${row.kind}:${row.key}`, prevRev + 1]));
+  for (const [kind, k] of Object.entries(ENTITY_KINDS)) {
+    if (!changed.some((c) => c.row.kind === kind)) continue;
+    k.load(t, k.rows(after).map((r) => ({ ...r, rev: bumped.get(`${kind}:${r.key}`) ?? r.rev })));
+  }
+  return t;
+}

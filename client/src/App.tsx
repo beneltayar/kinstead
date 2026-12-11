@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session as AuthSession } from '@supabase/supabase-js';
-import { RESOURCES, RES_ICON, type BuildingId, type Player, type Town, inv } from '../../shared/game.ts';
+import { RESOURCES, RES_ICON, type BuildingId, type Player, type Town, inv, withBumpedRevs } from '../../shared/game.ts';
 import * as api from './api.ts';
 import { Card } from './ui/kit.tsx';
 import { BagPanel } from './features/items/BagPanel.tsx';
@@ -111,7 +111,7 @@ function TownView({ code, userId, onLeave }: { code: string; userId: string; onL
     const before = townRef.current;
     if (!before) return false;
     let next: Town;
-    try { next = fn(before); } catch (e) { flash(`⚠️ ${(e as Error).message}`); return false; }
+    try { next = withBumpedRevs(before, fn(before)); } catch (e) { flash(`⚠️ ${(e as Error).message}`); return false; }
     show(next);
     if (msg) flash(msg);
     inFlight.current++;

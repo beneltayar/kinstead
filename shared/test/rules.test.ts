@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BAG_SLOTS, actions, buildDurationMs, inv, isDone, levelFromXp, pendingProduction, stats, tileView, xpForLevel } from '../game.ts';
 import { Tile, act, createRun, deepFind, tick } from '../features/mine/engine.ts';
-import { changedEntities } from '../registry.ts';
+import { changedEntities, withBumpedRevs } from '../registry.ts';
 import { T0, makeTown } from './helpers.ts';
 
 describe('stats', () => {
@@ -159,11 +159,11 @@ describe('mine hazards', () => {
 });
 
 describe('sync revs', () => {
-  it('each project contribution bumps rev so queued writes chain', () => {
+  it('each change bumps the entity rev so queued writes chain', () => {
     let t = makeTown();
     t.buildings.townhall.level = 2;
-    t = actions.contribute(t, 'a', 'well', 'stone', 10, T0);
-    t = actions.contribute(t, 'a', 'well', 'stone', 10, T0);
+    t = withBumpedRevs(t, actions.contribute(t, 'a', 'well', 'stone', 10, T0));
+    t = withBumpedRevs(t, actions.contribute(t, 'a', 'well', 'stone', 10, T0));
     expect(t.projects!.well!.rev).toBe(2);
   });
 });

@@ -39,7 +39,6 @@ export const farmActions = {
     const busy = t.farm.filter((f) => f.state.s === 'tilling' && f.state.by === me.id && now < f.state.until).length;
     if (busy >= workSlots(lvl)) throw new Error(`You can work ${workSlots(lvl)} tile(s) at once`);
     tile.state = { s: 'tilling', start: now, until: now + tillMs(terrain, lvl, hoe), by: me.id, spr: tile.state.spr, w: tile.state.w };
-    tile.rev++;
     return { town: t, tile };
   },
   plant(town: Town, me: Player, idx: number, seed: SeedId, now: number) {
@@ -60,7 +59,6 @@ export const farmActions = {
       else throw new Error(`No ${def.name.toLowerCase()} seeds — forage, harvest or buy some`);
     }
     tile.state = { s: 'growing', seed, planted: now, need: def.growMs, grown: 0, since: now, g, w: v.w, spr: v.spr };
-    tile.rev++;
     return { town: t, tile };
   },
   water(town: Town, me: Player, idx: number, now: number) {
@@ -70,7 +68,6 @@ export const farmActions = {
     if (v.s === 'wild' || v.s === 'tilling') throw new Error('Nothing to water here');
     if (v.spr || (v.w ?? 0) > now) throw new Error('Already watered');
     tile.state = { ...settle(tile.state, now, t.code), w: now + stats(t, me.id, now).wateringMs };
-    tile.rev++;
     return { town: t, tile };
   },
   sprinkler(town: Town, me: Player, idx: number, now: number) {
@@ -80,7 +77,6 @@ export const farmActions = {
     if (tile.state.spr) throw new Error('Already has a sprinkler');
     pay(t, SPRINKLER_COST);
     tile.state = { ...settle(tile.state, now, t.code), spr: true };
-    tile.rev++;
     return { town: t, tile, cost: SPRINKLER_COST };
   },
   fertilize(town: Town, me: Player, idx: number, now: number) {
@@ -92,7 +88,6 @@ export const farmActions = {
     pay(t, FERTILIZER_COST);
     const st = settle(tile.state, now, t.code) as Growing;
     tile.state = { ...st, fert: true, need: st.grown + Math.round((st.need - st.grown) / 2) };
-    tile.rev++;
     return { town: t, tile, cost: FERTILIZER_COST };
   },
   harvest(town: Town, me: Player, idx: number, now: number) {
@@ -115,7 +110,6 @@ export const farmActions = {
       r.items = { [back]: 1 };
     }
     tile.state = { s: 'tilled', g: soilGrade(v), w: tile.state.w, spr: tile.state.spr };
-    tile.rev++;
     return { town: t, tile, result: r, perfect };
   },
 };
