@@ -118,3 +118,8 @@ input, select { padding: 0.5em; border: 1px solid #d8c8b3; border-radius: 8px; f
 button:disabled, button.secondary:disabled, .seed:disabled, .seed.on:disabled {
   background: #e4dbcf; color: #a39482; border-color: transparent; cursor: not-allowed; box-shadow: none;
 }
+
+.energy { position: relative; width: min(100%, 560px); height: 18px; background: #3b2f24; border-radius: 9px; overflow: hidden; }
+.energy > div { height: 100%; background: linear-gradient(90deg, #5fb8e8, #8fd6f5); transition: width 0.2s; }
+.energy > div.low { background: linear-gradient(90deg, #d9534f, #f08a5d); animation: pulse 0.8s infinite; }
+.energy > span { position: absolute; inset: 0; text-align: center; font-size: 0.75rem; line-height: 18px; color: white; font-weight: 700; }

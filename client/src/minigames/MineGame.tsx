@@ -1,13 +1,14 @@
 // Side-view dig-down mine. Dig with arrows/WASD or by tapping a tile next to the miner.
 // Swings and steps are on cooldowns (upgradeable); hold a direction to keep going. Timed runs.
 import { useEffect, useRef, useState } from 'react';
-import { TIERS, fmtDelta, mineRunSeconds, moveCooldownMs, pickaxePower, swingCooldownMs, toolBonus, type Delta, type RunResult } from '../../../shared/game.ts';
+import { TIERS, fmtDelta, mineMaxEnergy, depthDrain, ENERGY_PER_SECOND, ENERGY_PER_STEP, ENERGY_PER_SWING, moveCooldownMs, pickaxePower, swingCooldownMs, toolBonus, type Delta, type RunResult } from '../../../shared/game.ts';
 
 const W = 14;
 const H = 90;
 const T = 32; // tile px
 const VIEW_ROWS = 12;
 const SURFACE = 3;
+const STATION_X = Math.floor(W / 2) - 3; // deposit cart on the surface
 
 enum Tile { Air, Dirt, Stone, Ore, Gem, Wall, Hard }
 const HP: Record<Tile, number> = { [Tile.Air]: 0, [Tile.Dirt]: 1, [Tile.Stone]: 2, [Tile.Ore]: 3, [Tile.Gem]: 5, [Tile.Wall]: Infinity, [Tile.Hard]: 4 };
@@ -60,7 +61,7 @@ const KEY_DIRS: Record<string, Dir> = { arrowleft: [-1, 0], a: [-1, 0], arrowrig
 
 export function MineGame({ tier, pick, swing, stride, depth: maxDepth, level, onDone }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const runSeconds = mineRunSeconds(level);
+  const maxEnergy = mineMaxEnergy(level);
   const swingMs = swingCooldownMs(swing);
   const moveMs = moveCooldownMs(stride);
   const s = useRef({
@@ -73,20 +74,26 @@ export function MineGame({ tier, pick, swing, stride, depth: maxDepth, level, on
     swing: 0,
     nextSwing: 0, nextMove: 0, // cooldowns (performance.now ms)
     held: null as Dir | null, // direction held down: repeats as cooldowns allow
-    endsAt: performance.now() + runSeconds * 1000,
+    energy: maxEnergy,
+    lastT: performance.now(),
+    carried: {} as Record<string, number>, carriedXp: 0, // in the backpack: lost if you pass out
+    banked: {} as Record<string, number>, bankedXp: 0, // deposited at the surface station: safe
     over: false,
     particles: [] as { x: number; y: number; vx: number; vy: number; c: string; life: number }[],
   });
-  const [left, setLeft] = useState(runSeconds);
-  const [raw, setRaw] = useState<Record<string, number>>({});
-  const [xp, setXp] = useState(0);
+  const [hud, setHud] = useState({ energy: maxEnergy, carried: {} as Record<string, number>, banked: {} as Record<string, number>, failed: false, lost: {} as Record<string, number> });
+  const sync = (extra: Partial<typeof hud> = {}) => {
+    const st = s.current;
+    setHud((h) => ({ ...h, energy: st.energy, carried: { ...st.carried }, banked: { ...st.banked }, ...extra }));
+  };
   const [depth, setDepth] = useState(0);
   const depthRef = useRef(0);
-  const leftRef = useRef(runSeconds);
+  const energyShown = useRef(maxEnergy);
 
   const mult = TIERS[tier].rewardMult * toolBonus(pick);
-  const gain = (): Delta => Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Math.floor(v * mult)]));
-  const finish = () => onDone({ gain: gain(), cost: {}, xp: Math.floor(xp * TIERS[tier].xpMult) });
+  const value = (raw: Record<string, number>): Delta => Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Math.floor(v * mult)]));
+  const finish = () => onDone({ gain: value(s.current.banked), cost: {}, xp: Math.floor(s.current.bankedXp * TIERS[tier].xpMult) });
+  const spend = (base: number) => { s.current.energy -= base * depthDrain(Math.max(0, s.current.py - SURFACE + 1)); };
 
   const solid = (x: number, y: number) => s.current.grid[y]?.[x] !== Tile.Air;
 
@@ -102,6 +109,7 @@ export function MineGame({ tier, pick, swing, stride, depth: maxDepth, level, on
     if (t === Tile.Air) {
       if (now < st.nextMove) return;
       st.nextMove = now + moveMs;
+      spend(ENERGY_PER_STEP);
       // up places a ladder as you climb
       if (dy === -1) st.ladders.add(`${st.px},${st.py}`);
       st.px = tx; st.py = ty;
@@ -111,6 +119,7 @@ export function MineGame({ tier, pick, swing, stride, depth: maxDepth, level, on
     if (now < st.nextSwing) return;
     st.nextSwing = now + swingMs;
     st.swing = 6;
+    spend(ENERGY_PER_SWING);
     const key = `${tx},${ty}`;
     const d = (st.dmg.get(key) ?? 0) + pickaxePower(pick);
     if (d >= HP[t]) {
@@ -118,8 +127,9 @@ export function MineGame({ tier, pick, swing, stride, depth: maxDepth, level, on
       st.nextMove = Math.max(st.nextMove, now + moveMs); // stepping into the hole is a separate, later tick
       st.dmg.delete(key);
       const loot = LOOT[t];
-      if (loot) setRaw((r) => ({ ...r, [loot]: (r[loot] ?? 0) + 1 }));
-      setXp((x) => x + HP[t]);
+      if (loot) st.carried[loot] = (st.carried[loot] ?? 0) + 1;
+      st.carriedXp += HP[t];
+      sync();
       for (let i = 0; i < 8; i++)
         st.particles.push({ x: tx * T + T / 2, y: ty * T + T / 2, vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 4, c: COLORS[t][1], life: 30 });
     } else st.dmg.set(key, d);
@@ -152,9 +162,24 @@ export function MineGame({ tier, pick, swing, stride, depth: maxDepth, level, on
       frame++;
       const tnow = performance.now();
       if (st.held) act(...st.held);
-      const secs = Math.max(0, Math.ceil((st.endsAt - tnow) / 1000));
-      if (secs !== leftRef.current) { leftRef.current = secs; setLeft(secs); }
-      if (secs === 0) st.over = true;
+      // energy: slow drain over time, faster when deep
+      const dt = (tnow - st.lastT) / 1000; st.lastT = tnow;
+      if (!st.over) {
+        spend(ENERGY_PER_SECOND * dt);
+        // deposit at the surface station
+        if (st.py === SURFACE - 1 && Math.abs(st.px - STATION_X) <= 1 && (Object.keys(st.carried).length || st.carriedXp)) {
+          for (const [k, v] of Object.entries(st.carried)) st.banked[k] = (st.banked[k] ?? 0) + v;
+          st.bankedXp += st.carriedXp;
+          st.carried = {}; st.carriedXp = 0;
+          sync();
+        }
+        if (st.energy <= 0) {
+          st.energy = 0; st.over = true; st.held = null;
+          const lost = st.carried;
+          st.carried = {}; st.carriedXp = 0;
+          sync({ failed: true, lost });
+        } else if (Math.abs(st.energy - energyShown.current) >= 0.5) { energyShown.current = st.energy; sync(); }
+      }
       // gravity every few frames
       if (frame % 5 === 0 && tnow >= st.nextMove && !solid(st.px, st.py + 1) && !st.ladders.has(`${st.px},${st.py}`)) st.py++;
       const dep = Math.max(0, st.py - SURFACE + 1);
@@ -207,6 +232,17 @@ export function MineGame({ tier, pick, swing, stride, depth: maxDepth, level, on
         ctx.stroke();
       }
       ctx.lineWidth = 1;
+      // deposit station: a mine cart with a signpost
+      {
+        const sx = STATION_X * T, sy = (SURFACE - 1) * T;
+        ctx.fillStyle = '#6b4a2f'; ctx.fillRect(sx + 2, sy + 12, T - 4, 14);
+        ctx.fillStyle = '#8a6240'; ctx.fillRect(sx + 4, sy + 14, T - 8, 4);
+        ctx.fillStyle = '#e08a3a'; ctx.fillRect(sx + 7, sy + 8, 6, 5); ctx.fillStyle = '#9a9690'; ctx.fillRect(sx + 15, sy + 7, 8, 6);
+        ctx.fillStyle = '#333'; ctx.beginPath(); ctx.arc(sx + 9, sy + 28, 3, 0, 7); ctx.arc(sx + T - 9, sy + 28, 3, 0, 7); ctx.fill();
+        ctx.fillStyle = '#7a5230'; ctx.fillRect(sx - 8, sy - 14, 3, 44);
+        ctx.fillStyle = '#fffaf2'; ctx.fillRect(sx - 22, sy - 20, 34, 12);
+        ctx.fillStyle = '#3b2f24'; ctx.font = 'bold 8px sans-serif'; ctx.fillText('DEPOSIT', sx - 21, sy - 11);
+      }
       // miner
       const mx = st.px * T, my = st.py * T;
       ctx.fillStyle = '#3d5a80'; ctx.fillRect(mx + 9, my + 14, 14, 12); // body
@@ -250,7 +286,8 @@ export function MineGame({ tier, pick, swing, stride, depth: maxDepth, level, on
     else if (dx === 0 && dy !== 0) act(0, Math.sign(dy));
   };
 
-  const out = gain();
+  const carried = value(hud.carried), banked = value(hud.banked);
+  const pct = Math.max(0, hud.energy / maxEnergy);
   const hold = (d: Dir | null) => { s.current.held = d; if (d) act(...d); };
   const DBtn = ({ d, label }: { d: Dir; label: string }) => (
     <button onPointerDown={(e) => { e.preventDefault(); hold(d); }} onPointerUp={() => hold(null)} onPointerLeave={() => hold(null)} onPointerCancel={() => hold(null)}>{label}</button>
@@ -258,19 +295,20 @@ export function MineGame({ tier, pick, swing, stride, depth: maxDepth, level, on
   return (
     <div className="game mine">
       <div className="game-hud">
-        <span>⏱ {left}s</span>
-        <span>⬇ {depth}m</span>
-        <span>💪 {swingMs}ms · 🥾 {moveMs}ms</span>
-        <span>{fmtDelta(out, '+') || 'no loot yet'}</span>
+        <span>⬇ {depth}m <small>(drain ×{depthDrain(depth).toFixed(1)})</small></span>
+        <span>🎒 {fmtDelta(carried) || 'empty'}</span>
+        <span>🏦 {fmtDelta(banked) || 'nothing banked'}</span>
       </div>
+      <div className="energy"><div className={pct < 0.25 ? 'low' : ''} style={{ width: `${pct * 100}%` }} /><span>🫁 {Math.ceil(hud.energy)}/{maxEnergy}</span></div>
       <canvas ref={canvas} width={W * T} height={VIEW_ROWS * T} onClick={onClick} className="mine-canvas" />
       <div className="dpad">
         <DBtn d={[0, -1]} label="▲" />
         <div><DBtn d={[-1, 0]} label="◀" /><DBtn d={[0, 1]} label="▼" /><DBtn d={[1, 0]} label="▶" /></div>
       </div>
-      {left <= 0 && <p className="good">Time's up! Haul your loot home.</p>}
-      <button className="big" onClick={finish}>Leave mine {fmtDelta(out, '+')}</button>
-      <p className="hint">Hold arrows / WASD (or the pad) to keep digging. Dig up to place ladders.</p>
+      {hud.failed && <p className="err">😵 You passed out! Lost {fmtDelta(value(hud.lost)) || 'nothing'} — only deposited loot is safe.</p>}
+      <button className="big" onClick={finish}>Leave mine {fmtDelta(banked, '+')}</button>
+      {!hud.failed && Object.keys(carried).length > 0 && <p className="hint">⚠️ Leaving now loses your backpack — deposit at the cart on the surface first.</p>}
+      <p className="hint">Energy drains over time and with every step and swing — faster the deeper you go. Climb back to the cart to bank your loot. 💪 {swingMs}ms · 🥾 {moveMs}ms</p>
     </div>
   );
 }
