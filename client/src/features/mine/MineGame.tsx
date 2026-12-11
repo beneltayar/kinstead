@@ -28,9 +28,10 @@ const LAYERS = ['#7d7a78', '#6d6f7d', '#5f5a75', '#4f4566', '#3f3550'];
 type Dir = [number, number];
 const KEY_DIRS: Record<string, Dir> = { arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0], arrowdown: [0, 1], s: [0, 1], arrowup: [0, -1], w: [0, -1] };
 
-interface Props extends MineParams { onDone: (r: RunResult) => void }
+/** record: your deepest dive so far (m), shown as a target. */
+interface Props extends MineParams { record: number; onDone: (r: RunResult) => void }
 
-export function MineGame({ onDone, ...params }: Props) {
+export function MineGame({ onDone, record, ...params }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const run = useRef(createRun(params, performance.now()));
   const view = useRef({
@@ -211,7 +212,7 @@ export function MineGame({ onDone, ...params }: Props) {
   return (
     <div className="game mine">
       <div className="game-hud">
-        <span>⬇ {hud.depth}m <small>(drain ×{depthDrain(hud.depth).toFixed(1)})</small></span>
+        <span>⬇ {hud.depth}m <small>(drain ×{depthDrain(hud.depth).toFixed(1)})</small>{record > 0 && (hud.depth > record ? <b className="good"> 🏆 new record!</b> : <small> · record {record}m</small>)}</span>
         <span>🎒 {fmtDelta(carried) || 'empty'}</span>
         <span>🏦 {fmtDelta(banked) || 'nothing banked'}{fmtItems(r.bankedItems) && ` ${fmtItems(r.bankedItems)}`}</span>
         {fmtItems(r.carriedItems) && <span>🎒 {fmtItems(r.carriedItems)}</span>}
