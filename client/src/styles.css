@@ -40,6 +40,8 @@ input, select { padding: 0.5em; border: 1px solid #d8c8b3; border-radius: 8px; f
 /* town */
 .town { min-height: 100vh; display: flex; flex-direction: column; }
 .topbar { display: flex; align-items: center; gap: 0.8rem; padding: 0.5rem 0.8rem; background: var(--card); box-shadow: 0 1px 4px #0002; position: sticky; top: 0; z-index: 10; flex-wrap: wrap; }
+.topbar { padding-top: max(0.5rem, env(safe-area-inset-top)); padding-left: max(0.8rem, env(safe-area-inset-left)); padding-right: max(0.8rem, env(safe-area-inset-right)); }
+body { padding-bottom: env(safe-area-inset-bottom); }
 .topbar .resources { display: flex; gap: 0.8rem; font-weight: 600; flex-wrap: wrap; }
 .topbar .spacer { flex: 1; }
 .topbar .code { color: var(--muted); font-family: monospace; }
@@ -48,7 +50,7 @@ input, select { padding: 0.5em; border: 1px solid #d8c8b3; border-radius: 8px; f
 .map { width: min(100vw, 1000px); height: auto; max-height: calc(100vh - 52px); }
 @media (max-width: 600px) {
   /* phones: one-line scrolling resources, compact goals, a bigger map you can pan */
-  .topbar { gap: 0.4rem; padding: 0.35rem 0.5rem; font-size: 0.85rem; }
+  .topbar { gap: 0.4rem; padding: max(0.35rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right)) 0.35rem max(0.5rem, env(safe-area-inset-left)); font-size: 0.85rem; }
   .topbar .resources { flex-wrap: nowrap; overflow-x: auto; gap: 0.6rem; max-width: 100%; order: 3; flex-basis: 100%; }
   .topbar .code { display: none; }
   .map-wrap { justify-content: flex-start; }
