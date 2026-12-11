@@ -1,6 +1,6 @@
 // 2.5D isometric town map drawn in SVG. Click a building to enter it.
 import {
-  BUILDINGS, BUILDING_DEFS, effLevel, isBuilding, isUnlocked, pendingProduction, fmtDelta,
+  BUILDINGS, BUILDING_DEFS, effLevel, workersAt, isBuilding, isUnlocked, pendingProduction, fmtDelta,
   actions, fieldCounts, forageLeft, goals, item, PROJECTS, PROJECT_IDS, isDone, type ProjectId,
   type Town, type Player,
   type BuildingId,
@@ -204,7 +204,7 @@ export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) =>
           const lvl = effLevel(b, now);
           const building = isBuilding(b, now);
           const unlocked = isUnlocked(town, id, now);
-          const pending = id === 'farm' && lvl > 0 ? farmNeeds(town, me, now) : fmtDelta(pendingProduction(b, id, now), '+');
+          const pending = id === 'farm' && lvl > 0 ? farmNeeds(town, me, now) : fmtDelta(pendingProduction(town, id, now), '+');
           const def = BUILDING_DEFS[id];
           return (
             <g key={id} transform={`translate(${p.x} ${p.y})`} className="plot" onClick={() => onOpen(id)}>
@@ -219,9 +219,13 @@ export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) =>
               {building && <g transform={lvl > 0 ? 'translate(0 -6)' : ''}><Scaffold /></g>}
               <g transform="translate(0 34)">
                 <rect x="-46" y="-11" width="92" height="18" rx="9" fill="#fffaf2e6" />
+                {workersAt(town, id).map((w, i) => (
+                  <text key={w.id} x={i * 14 - (workersAt(town, id).length - 1) * 7} y="22" fontSize="13" textAnchor="middle">👷</text>
+                ))}
                 <text textAnchor="middle" fontSize="11" fontWeight="600" fill="#3b2f24">
                   {lvl === 0 && !building ? (unlocked ? `Build ${def.name}` : `${def.name} · TH ${def.requires}`) : `${def.name} ${lvl > 0 ? lvl : ''}`}
                 </text>
+                {workersAt(town, id).length > 0 && <title>{`Working here: ${workersAt(town, id).map((w) => w.name).join(', ')}`}</title>}
               </g>
               {building && (
                 <g transform="translate(0 -70)">

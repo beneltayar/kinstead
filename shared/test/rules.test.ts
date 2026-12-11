@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAG_SLOTS, actions, buildDurationMs, goals, inSeason, inv, spare, upgradeCost, isDone, levelFromXp, pendingProduction, stats, tileView, xpForLevel } from '../game.ts';
+import { BAG_SLOTS, actions, buildDurationMs, goals, inSeason, workersAt, inv, spare, upgradeCost, isDone, levelFromXp, pendingProduction, stats, tileView, xpForLevel } from '../game.ts';
 import { SURFACE, Tile, VEIN_SIZE, act, createRun, dailyVein, deepFind, generate, tick } from '../features/mine/engine.ts';
 import { changedEntities, withBumpedRevs } from '../registry.ts';
 import { T0, makeTown } from './helpers.ts';
@@ -30,8 +30,9 @@ describe('buildings', () => {
     expect(t.buildings.mine.readyAt).toBe(T0 + buildDurationMs('mine', 1));
   });
   it('idle production is never negative', () => {
-    const b = { level: 1, readyAt: T0, lastCollected: T0 + 5000 };
-    expect(pendingProduction(b, 'mine', T0)).toEqual({});
+    const t = makeTown();
+    t.buildings.mine = { level: 1, readyAt: T0, lastCollected: T0 + 5000 };
+    expect(pendingProduction(t, 'mine', T0)).toEqual({});
   });
 });
 
@@ -227,5 +228,20 @@ describe('seasons', () => {
     const a = inSeason(T0), b = inSeason(T0 + 7 * 86_400_000);
     expect(a).not.toBe('sprouts');
     expect(a).not.toBe(b);
+  });
+});
+
+describe('posts', () => {
+  it('a posted player adds town output; moving banks what was made', () => {
+    const t0 = makeTown();
+    const me = t0.players[0].id;
+    t0.buildings.mine = { level: 1, readyAt: T0, lastCollected: T0 };
+    const t = actions.post(t0, me, 'mine', T0);
+    expect(workersAt(t, 'mine').map((p) => p.id)).toEqual([me]);
+    const hour = T0 + 3_600_000;
+    expect(pendingProduction(t, 'mine', hour).stone).toBe(10 + 3);
+    const moved = actions.post(t, me, null, hour);
+    expect(moved.resources.stone).toBe(t.resources.stone + 13);
+    expect(workersAt(moved, 'mine')).toEqual([]);
   });
 });

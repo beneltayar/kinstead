@@ -1,6 +1,6 @@
 // Inside a building: composes the cards for that building and its skill.
 import { useState } from 'react';
-import { BUILDING_DEFS, actions, bestDepth, bestRun, effLevel, fmtDelta, stats, type BuildingId, type RunResult, type Skill } from '../../shared/game.ts';
+import { BUILDING_DEFS, POST_RATES, actions, bestDepth, bestRun, effLevel, fmtDelta, stats, type BuildingId, type RunResult, type Skill } from '../../shared/game.ts';
 import type { Ctx } from './App.tsx';
 import { FarmView } from './features/farm/FarmView.tsx';
 import { ConstructionCard, IdleCard, UnlocksCard } from './features/town/ConstructionCard.tsx';
@@ -48,7 +48,7 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
       {/* play first: the game and what you do here, then upgrades and stats */}
       {skill && lvl > 0 && <SkillCard ctx={ctx} skill={skill} onPlay={play} />}
       {skill === 'farming' && lvl > 0 && <FarmView ctx={ctx} />}
-      {id === 'mine' && lvl > 0 && <IdleCard ctx={ctx} id={id} />}
+      {lvl > 0 && POST_RATES[id] && <IdleCard ctx={ctx} id={id} />}
       {id === 'townhall' && lvl > 0 && <><ProjectsCard ctx={ctx} /><StorageCard ctx={ctx} /><WorkbenchCard ctx={ctx} /><RecordsCard ctx={ctx} /></>}
       {id === 'market' && lvl > 0 && <MarketCards ctx={ctx} />}
       <ConstructionCard ctx={ctx} id={id} />

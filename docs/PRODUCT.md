@@ -31,6 +31,7 @@ The sim bot plays sensibly (crafts what the town needs); a wasteful bot hides ba
 - Personal-best runs · perfect crops · crafting games with perfect hits + streaks
 - Daily rich ore vein per town (a fresh reason to dive each day)
 - Seasonal crops: one crop in season each week (×1.5 harvest)
+- Posts: work at a building for passive town output; everyone sees who is where (👷 on the map)
 - Market sells only spare stock (the next Town Hall's needs are protected)
 - Phone: emulated touch play-tested for every game; real-device check pending
 - Mine: visible depth layers, deep finds (nuggets/shards), gas pockets

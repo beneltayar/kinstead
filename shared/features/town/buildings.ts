@@ -1,7 +1,7 @@
 // Buildings: levels, construction timers, unlocks, idle production.
-import { addDelta, sumDelta, type Delta, type Resource } from '../../core/resources.ts';
+import { addDelta, scaleDelta, sumDelta, type Delta, type Resource } from '../../core/resources.ts';
 import type { Skill } from '../../core/skills.ts';
-import { clone, pay, type Town } from '../../core/town.ts';
+import { clone, pay, type Player, type Town } from '../../core/town.ts';
 
 export const BUILDINGS = ['townhall', 'mine', 'farm', 'smelter', 'mill', 'market', 'forge', 'kitchen'] as const;
 export type BuildingId = (typeof BUILDINGS)[number];
@@ -75,15 +75,24 @@ export function maxLevel(town: Town, id: BuildingId, now: number) {
   return id === 'townhall' ? TOWNHALL_MAX : effLevel(town.buildings.townhall, now) + 1;
 }
 
-// ---------- Idle production (mine only for now) ----------
+// ---------- Idle production ----------
+// The mine produces a little on its own. Any building produces more while players are posted there
+// (one post per player, chosen at the building): passive income for the town, visible to everyone.
 
 export const STORAGE_HOURS = 8;
 export const IDLE_RATES: Partial<Record<BuildingId, Delta>> = { mine: { stone: 10, ore: 4 } }; // per hour per level
+/** Extra output per posted player, per hour per building level. */
+export const POST_RATES: Partial<Record<BuildingId, Delta>> = {
+  mine: { stone: 3, ore: 1.5 }, farm: { wheat: 3 }, market: { coins: 1 }, smelter: { bars: 0.4 }, mill: { flour: 0.4 },
+  forge: { gear: 0.1 }, kitchen: { meals: 0.1 },
+};
+export const postOf = (p: Player) => p.state.post as BuildingId | undefined;
+export const workersAt = (t: Town, id: BuildingId) => t.players.filter((p) => postOf(p) === id);
 
-export function pendingProduction(b: Building, id: BuildingId, now: number): Delta {
-  const rates = IDLE_RATES[id];
-  const lvl = effLevel(b, now);
-  if (!rates || lvl <= 0) return {};
+export function pendingProduction(t: Town, id: BuildingId, now: number): Delta {
+  const b = t.buildings[id], lvl = effLevel(b, now);
+  const rates = sumDelta(IDLE_RATES[id] ?? {}, scaleDelta(POST_RATES[id] ?? {}, workersAt(t, id).length));
+  if (!Object.keys(rates).length || lvl <= 0) return {};
   // A brand-new building only produces once construction finishes.
   const from = b.level === 1 ? Math.max(b.lastCollected, b.readyAt) : b.lastCollected;
   const hours = Math.max(0, Math.min((now - from) / 3_600_000, STORAGE_HOURS));
@@ -100,7 +109,7 @@ export const buildingActions = {
     const t = clone(town);
     let got: Delta = {};
     for (const id of BUILDINGS) {
-      const p = pendingProduction(t.buildings[id], id, now);
+      const p = pendingProduction(t, id, now);
       if (!Object.keys(p).length) continue;
       got = sumDelta(got, p);
       t.buildings[id].lastCollected = now;
@@ -109,6 +118,14 @@ export const buildingActions = {
     return { town: t, got };
   },
 
+  /** Take a post at a building (or leave it: id null). Output so far is banked at the old rate first. */
+  post(town: Town, meId: string, id: BuildingId | null, now: number): Town {
+    if (id && effLevel(town.buildings[id], now) <= 0) throw new Error('Not built yet');
+    if (id && !POST_RATES[id]) throw new Error('Nothing to do here');
+    const t = buildingActions.collect(town, now).town;
+    t.players.find((p) => p.id === meId)!.state.post = id ?? undefined;
+    return t;
+  },
   startUpgrade(town: Town, id: BuildingId, now: number): Town {
     const t = clone(town);
     const b = t.buildings[id];
@@ -116,7 +133,7 @@ export const buildingActions = {
     if (!isUnlocked(t, id, now)) throw new Error(`Needs Town Hall level ${BUILDING_DEFS[id].requires}`);
     if (b.level >= maxLevel(t, id, now)) throw new Error(id === 'townhall' ? 'Max level' : 'Upgrade the Town Hall first');
     pay(t, upgradeCost(id, b.level));
-    addDelta(t.resources, pendingProduction(b, id, now)); // bank idle output at old rate
+    addDelta(t.resources, pendingProduction(t, id, now)); // bank idle output at old rate
     b.lastCollected = now;
     b.readyAt = now + buildDurationMs(id, b.level);
     b.level++;

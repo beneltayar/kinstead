@@ -16,8 +16,9 @@ export const emptyResources = (): Resources =>
 export function addDelta(res: Resources, d: Delta, sign = 1) {
   for (const [k, v] of Object.entries(d)) res[k as Resource] += sign * (v ?? 0);
 }
-export const negate = (d: Delta): Delta =>
-  Object.fromEntries(Object.entries(d).map(([k, v]) => [k, -(v ?? 0)]));
+export const scaleDelta = (d: Delta, k: number): Delta =>
+  Object.fromEntries(Object.entries(d).filter(() => k).map(([r, v]) => [r, (v ?? 0) * k]));
+export const negate = (d: Delta): Delta => scaleDelta(d, -1);
 export const sumDelta = (...ds: Delta[]): Delta => {
   const out: Delta = {};
   for (const d of ds) for (const [k, v] of Object.entries(d)) out[k as Resource] = (out[k as Resource] ?? 0) + (v ?? 0);

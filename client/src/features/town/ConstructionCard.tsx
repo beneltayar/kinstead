@@ -1,7 +1,7 @@
 // Building construction/upgrade card, Town Hall unlock list and idle collection.
 import {
-  BUILDING_DEFS, actions, buildDurationMs, effLevel, fmtDelta, isBuilding, isUnlocked, maxLevel, mineDepth,
-  pendingProduction, upgradeCost, type BuildingId,
+  BUILDING_DEFS, POST_RATES, STORAGE_HOURS, actions, buildDurationMs, effLevel, fmtDelta, isBuilding, isUnlocked, maxLevel, mineDepth,
+  pendingProduction, postOf, scaleDelta, upgradeCost, workersAt, type BuildingId,
 } from '../../../../shared/game.ts';
 import type { Ctx } from '../../App.tsx';
 import { fmtDur } from '../../TownMap.tsx';
@@ -50,18 +50,27 @@ export function UnlocksCard({ ctx }: { ctx: Ctx }) {
   );
 }
 
+/** Passive output: who's posted here (more hands, more output), what's stored, collect. */
 export function IdleCard({ ctx, id }: { ctx: Ctx; id: BuildingId }) {
   const { town, me, now, act } = ctx;
-  const pending = pendingProduction(town.buildings[id], id, now);
-  const collect = () => act(
-    (t) => actions.collect(t, Date.now()).town,
-    `Collected ${fmtDelta(pending, '+')}`,
-    `${me.name} collected ${fmtDelta(pending)}`,
-  );
+  const pending = pendingProduction(town, id, now);
+  const workers = workersAt(town, id);
+  const here = postOf(me) === id;
+  const per = fmtDelta(scaleDelta(POST_RATES[id] ?? {}, effLevel(town.buildings[id], now)), '+');
+  const collect = () => act((t) => actions.collect(t, Date.now()).town, `Collected ${fmtDelta(pending, '+')}`, `${me.name} collected ${fmtDelta(pending)}`);
+  const post = (to: BuildingId | null) => act((t) => actions.post(t, me.id, to, Date.now()),
+    to ? `You're working at the ${BUILDING_DEFS[id].name}` : 'You left your post',
+    to ? `${me.name} started working at the ${BUILDING_DEFS[id].name}` : undefined);
   return (
-    <Card title="⛏️ Miners at work" sub={`shaft ${mineDepth(effLevel(town.buildings[id], now))}m deep`}>
+    <Card title="👷 At work here" sub={`each worker adds ${per}/h for the town · stores up to ${STORAGE_HOURS}h`}>
+      <p>{workers.length ? workers.map((p) => p.name).join(', ') : 'Nobody right now.'}</p>
       <p>Stored: {fmtDelta(pending) || 'nothing yet'}</p>
-      <button disabled={!Object.keys(pending).length} onClick={collect}>Collect</button>
+      <div className="row">
+        <button disabled={!Object.keys(pending).length} onClick={collect}>Collect</button>
+        {here
+          ? <button className="secondary" onClick={() => post(null)}>Stop working here</button>
+          : <button className="secondary" onClick={() => post(id)}>{postOf(me) ? `Move here from the ${BUILDING_DEFS[postOf(me)!].name}` : 'Work here'}</button>}
+      </div>
     </Card>
   );
 }
