@@ -1,25 +1,29 @@
-// The town's single shared field. Tiles change in real time: tilling takes work time,
-// crops grow over minutes/hours. Tap a tile to do the next thing it needs.
+// The town's single shared field. Starter plots are ready to plant right away; meadow, rocky
+// ground and forest take real working time (and better hoes) to clear, but give richer soil
+// for slower, bigger crops. Tap a tile to do the next thing it needs.
 import { useState } from 'react';
 import {
-  FARM_COLS, FERTILIZER_COST, FERTILIZER_LEVEL, SEEDS, actions, effLevel, farmSize, fmtDelta, levelFromXp,
-  tileView, tillMs, workSlots, type SeedId, type Town,
+  FARM_COLS, FERTILIZER_COST, FERTILIZER_LEVEL, SEEDS, SOIL_NAMES, TERRAIN, actions, effLevel, farmSize, fmtDelta,
+  levelFromXp, soilGrade, terrainAt, tileView, tillMs, workSlots, type SeedId, type Town,
 } from '../../../shared/game.ts';
 import * as api from '../api.ts';
 import type { Ctx } from '../App.tsx';
 import { fmtDur } from '../TownMap.tsx';
 
+const SOIL_CLASS = ['poor', 'good', 'rich', 'loamy'];
+
 export function FarmView({ ctx }: { ctx: Ctx }) {
   const { town, me, now, act } = ctx;
-  const [seed, setSeed] = useState<SeedId>('wheat');
+  const [seed, setSeed] = useState<SeedId>('sprouts');
   const [fert, setFert] = useState(false);
   const lvl = levelFromXp(me.xp.farming);
+  const hoe = me.tools.farming;
   const size = farmSize(effLevel(town.buildings.farm, now));
   const meIn = (t: Town) => t.players.find((p) => p.id === me.id)!;
 
   const tap = (idx: number) => {
     const at = Date.now();
-    const v = tileView(town.farm[idx].state, at);
+    const v = tileView(town.farm[idx].state, at, idx);
     const oldRev = town.farm[idx].rev;
     if (v.s === 'wild') {
       act((t) => actions.till(t, meIn(t), idx, at).town,
@@ -46,7 +50,7 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
     <div className="card">
       <div className="row">
         <h3>🌾 The field</h3>
-        <small>Tilling: {fmtDur(tillMs(lvl, me.tools.farming))}/tile · working {working}/{workSlots(lvl)}</small>
+        <small>working {working}/{workSlots(lvl)} tiles</small>
       </div>
       <div className="seed-bar">
         {(Object.keys(SEEDS) as SeedId[]).map((id) => {
@@ -55,8 +59,8 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
           return (
             <button key={id} className={`seed ${seed === id && !fert ? 'on' : ''}`} disabled={locked}
               onClick={() => { setSeed(id); setFert(false); }}
-              title={`${fmtDur(s.growMs)} · yields ~${s.yield}🌾 ${fmtDelta(s.cost) && '· costs ' + fmtDelta(s.cost)}`}>
-              {locked ? '🔒' : s.icon} {s.name} <small>{locked ? `lv ${s.minLevel}` : fmtDur(s.growMs)}</small>
+              title={`Grows in ${fmtDur(s.growMs)} · base yield ${s.yield}🌾 · needs ${SOIL_NAMES[s.minSoil].toLowerCase()}+ ${fmtDelta(s.cost) && '· costs ' + fmtDelta(s.cost)}`}>
+              {locked ? '🔒' : s.icon} {s.name} <small>{locked ? `lv ${s.minLevel}` : `${fmtDur(s.growMs)} · ${SOIL_NAMES[s.minSoil].split(' ')[0]}+`}</small>
             </button>
           );
         })}
@@ -68,21 +72,32 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
 
       <div className="field" style={{ gridTemplateColumns: `repeat(${FARM_COLS}, 1fr)` }}>
         {town.farm.map((tile) => {
-          if (tile.idx >= size) return <div key={tile.idx} className="ftile locked" title="Upgrade the farm for more land">🌲</div>;
-          const v = tileView(tile.state, now);
-          let icon = '', label = '', pct = 0, cls = v.s;
-          if (v.s === 'wild') { icon = '🌿'; label = 'Till'; }
-          if (v.s === 'tilling') { icon = '⛏️'; label = `${name(v.by)} · ${fmtDur(v.until - now)}`; pct = 1 - (v.until - now) / tillMs(lvl, me.tools.farming); }
-          if (v.s === 'tilled') { icon = ''; label = 'Plant'; }
+          const terrain = terrainAt(tile.idx);
+          const td = TERRAIN[terrain];
+          if (tile.idx >= size)
+            return <div key={tile.idx} className={`ftile locked ${terrain}`} title={`${td.name} — upgrade the farm to claim it`}><span className="ficon">{td.icon}</span><span className="flabel">🔒 Farm upgrade</span></div>;
+          const v = tileView(tile.state, now, tile.idx);
+          let icon = '', label = '', pct = 0, cls: string = v.s;
+          if (v.s === 'wild') {
+            cls = `wild ${terrain}`;
+            icon = td.icon;
+            label = hoe < td.hoe ? `🔒 Hoe ${td.hoe}` : `Clear · ${fmtDur(tillMs(terrain, lvl, hoe))}`;
+          }
+          if (v.s === 'tilling') {
+            cls = `tilling ${terrain}`;
+            icon = '⛏️';
+            label = `${name(v.by)} · ${fmtDur(v.until - now)}`;
+            pct = (now - v.start) / (v.until - v.start);
+          }
+          if (v.s === 'tilled') { cls = `soil ${SOIL_CLASS[soilGrade(v)]}`; label = `Plant · ${SOIL_NAMES[soilGrade(v)].split(' ')[0]}`; }
           if (v.s === 'growing') {
-            const total = v.until - v.planted;
-            pct = Math.min(1, (now - v.planted) / total);
+            cls = `soil ${SOIL_CLASS[soilGrade(v)]}${v.ripe ? ' ripe' : ''}`;
+            pct = Math.min(1, (now - v.planted) / (v.until - v.planted));
             icon = v.ripe ? SEEDS[v.seed].icon : pct < 0.33 ? '🌱' : pct < 0.66 ? '☘️' : '🌿';
             label = v.ripe ? 'Harvest!' : `${fmtDur(v.until - now)}${v.fert ? ' 🧪' : ''}`;
-            if (v.ripe) cls = 'ripe' as typeof cls;
           }
           return (
-            <button key={tile.idx} className={`ftile ${cls}`} onClick={() => tap(tile.idx)}>
+            <button key={tile.idx} className={`ftile ${cls}`} onClick={() => tap(tile.idx)} title={td.name}>
               <span className="ficon">{icon}</span>
               <span className="flabel">{label}</span>
               {pct > 0 && pct < 1 && <span className="fbar"><span style={{ width: `${pct * 100}%` }} /></span>}
@@ -90,7 +105,10 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
           );
         })}
       </div>
-      <p className="hint">Tap wild land to till it, tilled soil to plant, ripe crops to harvest. Upgrade the farm for more land.</p>
+      <p className="hint">
+        Start on the starter plots with quick Sprouts. Clear meadow, rocky ground and forest for richer soil:
+        slower crops, much bigger harvests. Tougher land needs a better hoe.
+      </p>
     </div>
   );
 }

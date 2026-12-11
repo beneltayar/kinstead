@@ -186,42 +186,65 @@ export const FARM_TILES = FARM_COLS * FARM_ROWS;
 /** Usable tiles by farm level. */
 export const farmSize = (farmLevel: number) => Math.min(FARM_TILES, 4 + farmLevel * 4);
 
+// Land gets tougher (and better) the further out it is: starter plots are ready to plant,
+// forest needs a strong hoe and a long clearing job but gives the richest soil.
+export type Terrain = 'plot' | 'grass' | 'rocky' | 'forest';
+export interface TerrainDef { name: string; icon: string; grade: number; hoe: number; workMs: number }
+export const TERRAIN: Record<Terrain, TerrainDef> = {
+  plot: { name: 'Starter plot', icon: '🟫', grade: 0, hoe: 0, workMs: 0 },
+  grass: { name: 'Meadow', icon: '🌿', grade: 1, hoe: 0, workMs: 30_000 },
+  rocky: { name: 'Rocky ground', icon: '🪨', grade: 2, hoe: 1, workMs: 3 * 60_000 },
+  forest: { name: 'Forest', icon: '🌲', grade: 3, hoe: 3, workMs: 12 * 60_000 },
+};
+export const SOIL_NAMES = ['Poor soil', 'Good soil', 'Rich soil', 'Loamy soil'];
+/** Fixed layout: index order is also unlock order as the farm grows. */
+export function terrainAt(idx: number): Terrain {
+  if (idx < 4) return 'plot';
+  if (idx < 12) return 'grass';
+  if (idx < 18) return 'rocky';
+  return 'forest';
+}
+
 export type TileState =
   | { s: 'wild' }
-  | { s: 'tilling'; until: number; by: string }
-  | { s: 'tilled' }
-  | { s: 'growing'; seed: SeedId; planted: number; until: number; fert?: boolean };
+  | { s: 'tilling'; start: number; until: number; by: string }
+  | { s: 'tilled'; g?: number }
+  | { s: 'growing'; seed: SeedId; planted: number; until: number; fert?: boolean; g?: number };
 export interface FarmTile { idx: number; state: TileState; rev: number }
 
-export type SeedId = 'wheat' | 'barley' | 'golden';
-export interface SeedDef { name: string; minLevel: number; growMs: number; yield: number; cost: Delta; icon: string }
+export type SeedId = 'sprouts' | 'wheat' | 'barley' | 'golden';
+export interface SeedDef { name: string; minLevel: number; minSoil: number; growMs: number; yield: number; cost: Delta; icon: string }
 export const SEEDS: Record<SeedId, SeedDef> = {
-  wheat: { name: 'Wheat', minLevel: 1, growMs: 10 * 60_000, yield: 6, cost: {}, icon: '🌾' },
-  barley: { name: 'Barley', minLevel: 5, growMs: 45 * 60_000, yield: 30, cost: { wheat: 4 }, icon: '🌿' },
-  golden: { name: 'Golden wheat', minLevel: 10, growMs: 3 * 3_600_000, yield: 120, cost: { wheat: 15, gems: 1 }, icon: '✨' },
+  sprouts: { name: 'Sprouts', minLevel: 1, minSoil: 0, growMs: 40_000, yield: 2, cost: {}, icon: '🥬' },
+  wheat: { name: 'Wheat', minLevel: 1, minSoil: 1, growMs: 10 * 60_000, yield: 8, cost: {}, icon: '🌾' },
+  barley: { name: 'Barley', minLevel: 5, minSoil: 2, growMs: 45 * 60_000, yield: 35, cost: { wheat: 4 }, icon: '🌿' },
+  golden: { name: 'Golden wheat', minLevel: 10, minSoil: 3, growMs: 3 * 3_600_000, yield: 140, cost: { wheat: 15, gems: 1 }, icon: '✨' },
 };
 export const FERTILIZER_LEVEL = 3;
 export const FERTILIZER_COST: Delta = { flour: 2 };
 
-/** Time to till a tile: faster with skill and hoe. */
-export const tillMs = (farmingLevel: number, hoe: number) =>
-  Math.round(60_000 / (1 + 0.08 * (farmingLevel - 1) + 0.3 * hoe));
-/** Tiles one player can till at once. */
+/** Time to work a tile: tougher land takes longer; skill and hoe speed it up. */
+export const tillMs = (terrain: Terrain, farmingLevel: number, hoe: number) =>
+  Math.round(TERRAIN[terrain].workMs / (1 + 0.08 * (farmingLevel - 1) + 0.3 * hoe));
+/** Tiles one player can work at once. */
 export const workSlots = (farmingLevel: number) => 1 + Math.floor(farmingLevel / 5);
 
-/** Effective view of a tile at time `now` (tilling finished → tilled). */
-export function tileView(t: TileState, now: number): TileState & { ripe?: boolean } {
-  if (t.s === 'tilling' && now >= t.until) return { s: 'tilled' };
+/** Effective view of a tile at `now`: starter plots start tilled; finished work → tilled. */
+export function tileView(t: TileState, now: number, idx: number): TileState & { ripe?: boolean } {
+  const terrain = terrainAt(idx);
+  if (t.s === 'wild' && terrain === 'plot') return { s: 'tilled', g: 0 };
+  if (t.s === 'tilling' && now >= t.until) return { s: 'tilled', g: TERRAIN[terrain].grade };
   if (t.s === 'growing') return { ...t, ripe: now >= t.until };
   return t;
 }
+export const soilGrade = (t: TileState) => ('g' in t && t.g !== undefined ? t.g : 0);
 
-export function harvestResult(seed: SeedId, farmingLevel: number, hoe: number): RunResult {
+export function harvestResult(seed: SeedId, grade: number, farmingLevel: number, hoe: number): RunResult {
   const def = SEEDS[seed];
   return {
-    gain: { wheat: Math.floor(def.yield * (1 + 0.05 * (farmingLevel - 1)) * toolBonus(hoe)) },
+    gain: { wheat: Math.floor(def.yield * (1 + 0.25 * grade) * (1 + 0.05 * (farmingLevel - 1)) * toolBonus(hoe)) },
     cost: {},
-    xp: Math.round(def.growMs / 60_000) * 2 + 5,
+    xp: Math.max(2, Math.round(def.growMs / 60_000) * 2 + 3),
   };
 }
 
@@ -332,11 +355,13 @@ export const actions = {
   till(town: Town, me: Player, idx: number, now: number) {
     const t = clone(town);
     const tile = t.farm[idx];
-    if (tileView(tile.state, now).s !== 'wild') throw new Error('Tile is not wild');
+    if (tileView(tile.state, now, idx).s !== 'wild') throw new Error('Tile is not wild');
+    const terrain = terrainAt(idx);
+    if (me.tools.farming < TERRAIN[terrain].hoe) throw new Error(`${TERRAIN[terrain].name} needs a level ${TERRAIN[terrain].hoe} hoe`);
     const lvl = levelFromXp(me.xp.farming);
     const busy = t.farm.filter((f) => f.state.s === 'tilling' && f.state.by === me.id && now < f.state.until).length;
     if (busy >= workSlots(lvl)) throw new Error(`You can work ${workSlots(lvl)} tile(s) at once`);
-    tile.state = { s: 'tilling', until: now + tillMs(lvl, me.tools.farming), by: me.id };
+    tile.state = { s: 'tilling', start: now, until: now + tillMs(terrain, lvl, me.tools.farming), by: me.id };
     tile.rev++;
     return { town: t, tile };
   },
@@ -344,10 +369,13 @@ export const actions = {
     const t = clone(town);
     const tile = t.farm[idx];
     const def = SEEDS[seed];
-    if (tileView(tile.state, now).s !== 'tilled') throw new Error('Till the tile first');
+    const v = tileView(tile.state, now, idx);
+    if (v.s !== 'tilled') throw new Error('Till the tile first');
     if (levelFromXp(me.xp.farming) < def.minLevel) throw new Error(`Needs farming level ${def.minLevel}`);
+    const g = soilGrade(v);
+    if (g < def.minSoil) throw new Error(`${def.name} needs ${SOIL_NAMES[def.minSoil].toLowerCase()} or better`);
     pay(t, def.cost);
-    tile.state = { s: 'growing', seed, planted: now, until: now + def.growMs };
+    tile.state = { s: 'growing', seed, planted: now, until: now + def.growMs, g };
     tile.rev++;
     return { town: t, tile, cost: def.cost };
   },
@@ -367,10 +395,10 @@ export const actions = {
     const tile = t.farm[idx];
     const st = tile.state;
     if (st.s !== 'growing' || now < st.until) throw new Error('Not ripe yet');
-    const r = harvestResult(st.seed, levelFromXp(me.xp.farming), me.tools.farming);
+    const r = harvestResult(st.seed, soilGrade(st), levelFromXp(me.xp.farming), me.tools.farming);
     addDelta(t.resources, r.gain);
     t.players.find((p) => p.id === me.id)!.xp.farming += r.xp;
-    tile.state = { s: 'tilled' };
+    tile.state = { s: 'tilled', g: soilGrade(st) };
     tile.rev++;
     return { town: t, tile, result: r };
   },
