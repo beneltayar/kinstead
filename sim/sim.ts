@@ -7,7 +7,7 @@ import {
   BUILDINGS, BUILDING_DEFS, FARM_TILES, RECIPES, SEEDS, SKILLS, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN, TIERS,
   actions, bestMentor, canAfford, craftResult, effLevel, emptyResources, farmSize, fmtDelta, isBuilding, isUnlocked,
   levelFromXp, maxCrafts, maxLevel, mineDepth, normalizePlayer, stats, CRAFT_RUN, SKILL_BUILDING, TOOL_SKILLS, SLOTS, CRAFTS, BAG_SLOTS, inv, item, fits, forageLeft, soilGrade, terrainAt, tileView, toolCost,
-  upgradeCost, workSlots, postOf, dailyVein, PROJECTS, PROJECT_IDS, isDone, isResource, projectOf,
+  upgradeCost, workSlots, postOf, goals, POST_RATES, dailyVein, PROJECTS, PROJECT_IDS, isDone, isResource, projectOf,
   type BuildingId, type Delta, type Player, type RunResult, type SeedId, type Skill, type Town,
 } from '../shared/game.ts';
 import { cacheSize, diveSamples } from './mineBot.ts';
@@ -232,7 +232,12 @@ function session(pid: string, start: number) {
   let now = start;
   const end = start + MINUTES * 60_000;
   town = actions.collect(town, now).town;
-  if (!postOf(town.players.find((p) => p.id === pid)!)) tryDo(() => actions.post(town, pid, 'mine', now)); // passive work
+  { // passive work where the Town Hall goal points (the scarcest need's producer), else the mine
+    const me = town.players.find((p) => p.id === pid)!;
+    const to = goals(town, me, now).find((g) => g.icon === '🏛️')?.open;
+    const want = to && POST_RATES[to as BuildingId] ? (to as BuildingId) : 'mine';
+    if (postOf(me) !== want) tryDo(() => actions.post(town, pid, want, now));
+  }
   forageLeft(town, now).forEach((id, spot) => { if (id) tryDo(() => actions.forage(town, pid, spot, now)); });
   farmChores(pid, now);
   now += 30_000; // chores take a moment

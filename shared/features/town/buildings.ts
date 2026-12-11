@@ -84,8 +84,8 @@ export const STORAGE_HOURS = 8;
 export const IDLE_RATES: Partial<Record<BuildingId, Delta>> = { mine: { stone: 10, ore: 4 } }; // per hour per level
 /** Extra output per posted player, per hour per building level. */
 export const POST_RATES: Partial<Record<BuildingId, Delta>> = {
-  mine: { stone: 3, ore: 1.5 }, farm: { wheat: 3 }, market: { coins: 1 }, smelter: { bars: 0.4 }, mill: { flour: 0.4 },
-  forge: { gear: 0.1 }, kitchen: { meals: 0.1 },
+  mine: { stone: 3, ore: 1.5 }, farm: { wheat: 3 }, market: { coins: 1 }, smelter: { bars: 0.8 }, mill: { flour: 0.8 },
+  forge: { gear: 0.3 }, kitchen: { meals: 0.3 },
 };
 export const postOf = (p: Player) => p.state.post as BuildingId | undefined;
 export const workersAt = (t: Town, id: BuildingId) => t.players.filter((p) => postOf(p) === id);

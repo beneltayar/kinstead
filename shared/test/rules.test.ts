@@ -248,8 +248,8 @@ describe('posts', () => {
     const t0 = makeTown();
     const me = t0.players[0].id;
     t0.buildings.forge = { level: 1, readyAt: T0, lastCollected: T0 };
-    let t = actions.post(t0, me, 'forge', T0); // 0.1 gear/h
-    for (let h = 1; h <= 10; h++) t = actions.collect(t, T0 + h * 3_600_000).town;
-    expect(t.resources.gear - t0.resources.gear).toBe(1);
+    let t = actions.post(t0, me, 'forge', T0); // 0.3 gear/h
+    for (let h = 1; h <= 10; h++) t = actions.collect(t, T0 + h * 3_600_000).town; // ten collects of 0.3
+    expect(t.resources.gear - t0.resources.gear).toBe(3); // never lost to rounding
   });
 });
