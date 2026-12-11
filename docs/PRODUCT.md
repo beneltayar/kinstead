@@ -29,6 +29,9 @@ The sim bot plays sensibly (crafts what the town needs); a wasteful bot hides ba
 - Play-first building screens · goals on the map (incl. first steps for new players)
 - Town projects (shared multi-day goals, permanent bonuses, main coin sink)
 - Personal-best runs · perfect crops · crafting games with perfect hits + streaks
+- Daily rich ore vein per town (a fresh reason to dive each day)
+- Market sells only spare stock (the next Town Hall's needs are protected)
+- Phone: emulated touch play-tested for every game; real-device check pending
 - Mine: visible depth layers, deep finds (nuggets/shards), gas pockets
 - Gear crafting upgrades what you wear · phone layout pass
 - Decoration projects at Town Hall 5 (late coin sink, shown on the map)
