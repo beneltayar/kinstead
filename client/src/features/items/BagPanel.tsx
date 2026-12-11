@@ -27,7 +27,7 @@ export function BagPanel({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
             const id = i.equip[s];
             return (
               <div key={s} className={`item ${id ? '' : 'empty'}`}>
-                <span className="icon">{id ? item(id).icon : '·'}</span>
+                <span className="icon">{item(id ?? `${s}:1`).icon}</span>
                 <b>{id ? item(id).name : `No ${s}`}</b>
                 {id && <small>{item(id).blurb}</small>}
                 {id && <button className="secondary small" onClick={() => act((t) => actions.unequip(t, me.id, s), 'Unequipped')}>Unequip</button>}

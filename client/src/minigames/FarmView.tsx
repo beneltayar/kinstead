@@ -101,13 +101,13 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
           const terrain = terrainAt(tile.idx);
           const td = TERRAIN[terrain];
           if (tile.idx >= size)
-            return <div key={tile.idx} className={`ftile locked ${terrain}`} title={`${td.name} — upgrade the farm to claim it`}><span className="ficon">{td.icon}</span><span className="flabel">🔒 Farm upgrade</span></div>;
+            return <div key={tile.idx} className={`ftile locked ${terrain}`} title={`${td.name} — upgrade the farm to claim it`}><span className="ficon">{td.icon}</span><span className="flabel">🔒</span></div>;
           const v = tileView(tile.state, now, tile.idx, town.code);
           let icon = '', label = '', pct = 0, cls: string = v.s;
           if (v.s === 'wild') {
             cls = `wild ${terrain}`;
             icon = td.icon;
-            label = hoe < td.hoe ? `🔒 Hoe ${td.hoe}` : `Clear · ${fmtDur(tillMs(terrain, lvl, hoe))}`;
+            label = hoe < td.hoe ? `🔒 Hoe ${td.hoe}` : `⛏ ${fmtDur(tillMs(terrain, lvl, hoe))}`;
           }
           if (v.s === 'tilling') {
             cls = `tilling ${terrain}`;
@@ -116,12 +116,12 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
             pct = (now - v.start) / (v.until - v.start);
           }
           const wetCls = v.wet ? ' wet' : ' dry';
-          if (v.s === 'tilled') { cls = `soil ${SOIL_CLASS[soilGrade(v)]}${wetCls}`; label = `Plant · ${SOIL_NAMES[soilGrade(v)].split(' ')[0]}`; }
+          if (v.s === 'tilled') { cls = `soil ${SOIL_CLASS[soilGrade(v)]}${wetCls}`; label = 'Plant'; }
           if (v.s === 'growing') {
             cls = `soil ${SOIL_CLASS[soilGrade(v)]}${v.ripe ? ' ripe' : wetCls}`;
             pct = Math.min(1, (v.grownNow ?? 0) / v.need);
             icon = v.ripe ? SEEDS[v.seed].icon : pct < 0.33 ? '🌱' : pct < 0.66 ? '☘️' : '🌿';
-            label = v.ripe ? 'Harvest!' : v.wet ? `${fmtDur(v.need - (v.grownNow ?? 0))}${v.fert ? ' 🧪' : ''}` : '💧 Water me';
+            label = v.ripe ? 'Harvest!' : v.wet ? `${fmtDur(v.need - (v.grownNow ?? 0))}${v.fert ? ' 🧪' : ''}` : '💧 Water';
           }
           return (
             <button key={tile.idx} className={`ftile ${cls}`} onClick={() => tap(tile.idx)}
