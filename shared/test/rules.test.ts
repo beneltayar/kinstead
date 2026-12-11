@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BAG_SLOTS, actions, buildDurationMs, goals, inv, isDone, levelFromXp, pendingProduction, stats, tileView, xpForLevel } from '../game.ts';
-import { Tile, act, createRun, deepFind, tick } from '../features/mine/engine.ts';
+import { SURFACE, Tile, VEIN_SIZE, act, createRun, dailyVein, deepFind, generate, tick } from '../features/mine/engine.ts';
 import { changedEntities, withBumpedRevs } from '../registry.ts';
 import { T0, makeTown } from './helpers.ts';
 
@@ -195,5 +195,16 @@ describe('goals', () => {
     const thGoal = goals(t, t.players[0], T0).find((x) => x.text.startsWith('Town Hall'))!;
     expect(thGoal.text).toContain('most needed');
     expect(thGoal.open).toBe('mine');
+  });
+});
+
+describe('daily vein', () => {
+  it('is stable for a day, reachable, and richer in ore', () => {
+    const v = dailyVein('ABCD', T0, 40);
+    expect(dailyVein('ABCD', T0 + 1000, 40)).toBe(v);
+    expect(v).toBeGreaterThanOrEqual(4);
+    expect(v + VEIN_SIZE).toBeLessThanOrEqual(40);
+    const ore = (g: Tile[][]) => g.slice(SURFACE + v, SURFACE + v + VEIN_SIZE).flat().filter((t) => t === Tile.Ore).length;
+    expect(ore(generate(0, 7, 40, v))).toBeGreaterThan(ore(generate(0, 7, 40)));
   });
 });

@@ -5,6 +5,7 @@ import {
   TIERS, ENERGY_PER_SECOND, ENERGY_PER_STEP, ENERGY_PER_SWING, depthDrain, type Delta, type RunResult, type Stats,
 } from '../../game.ts';
 import { CHEST_LOOT, item, pickLoot } from '../items/defs.ts';
+import { hash01 } from '../../core/rng.ts';
 
 export const MINE_W = 14;
 export const MINE_H = 90;
@@ -33,7 +34,14 @@ export function rand(x: number, y: number, s = 0) {
   return n - Math.floor(n);
 }
 
-export function generate(tier: number, seed: number, maxDepth: number): Tile[][] {
+/** Each town gets one rich ore vein per day, somewhere the Mine can reach. */
+export const VEIN_SIZE = 8;
+export const VEIN_ORE_MULT = 2;
+export const DAY_MS = 86_400_000;
+export const dailyVein = (code: string, now: number, maxDepth: number) =>
+  4 + Math.floor(hash01(`${code}:vein:${Math.floor(now / DAY_MS)}`) * Math.max(1, maxDepth - VEIN_SIZE - 4));
+
+export function generate(tier: number, seed: number, maxDepth: number, vein?: number): Tile[][] {
   const floor = Math.min(MINE_H - 1, SURFACE + maxDepth); // bedrock: upgrade the Mine to dig deeper
   const g: Tile[][] = [];
   for (let y = 0; y < MINE_H; y++) {
@@ -41,6 +49,7 @@ export function generate(tier: number, seed: number, maxDepth: number): Tile[][]
     for (let x = 0; x < MINE_W; x++) {
       const d = y - SURFACE + tier * 20; // effective depth
       const r = rand(x, y, seed);
+      const veinBoost = vein !== undefined && y - SURFACE >= vein && y - SURFACE < vein + VEIN_SIZE ? VEIN_ORE_MULT : 1;
       let t: Tile;
       if (y < SURFACE) t = Tile.Air;
       else if (x === 0 || x === MINE_W - 1 || y >= floor) t = Tile.Wall;
@@ -49,7 +58,7 @@ export function generate(tier: number, seed: number, maxDepth: number): Tile[][]
       else if (d > 6 && rand(x, y, seed + 21) < 0.004 + d * 0.0001) t = Tile.Chest;
       else if (d > GAS_DEPTH && rand(x, y, seed + 33) < 0.01 + d * 0.0004) t = Tile.Gas;
       else if (d > 18 && r < 0.006 + d * 0.0004) t = Tile.Gem;
-      else if (r < Math.min(0.32, 0.07 + d * 0.004) + (rand(x, y, seed + 3) < 0.3 ? 0.08 : 0)) t = Tile.Ore;
+      else if (r < (Math.min(0.32, 0.07 + d * 0.004) + (rand(x, y, seed + 3) < 0.3 ? 0.08 : 0)) * veinBoost) t = Tile.Ore;
       else if (d > 25 && r > 0.75) t = Tile.Hard;
       else t = d < 4 && r > 0.6 ? Tile.Dirt : Tile.Stone;
       row.push(t);
@@ -66,6 +75,8 @@ export interface MineParams {
   /** The player's stats that matter underground (from stats()). */
   stats: Pick<Stats, 'swingMs' | 'moveMs' | 'pickPower' | 'maxEnergy' | 'yield.mining'>;
   seed?: number;
+  /** Today's rich vein: top of a VEIN_SIZE-deep band (m) where ore is more common. */
+  vein?: number;
   /** Free bag slots (chests can't be picked up when full) and snacks you brought. */
   bagFree?: number;
   snacks?: number;
@@ -93,7 +104,7 @@ export function createRun(p: MineParams, now: number): MineRun {
   const maxEnergy = Math.round(p.stats.maxEnergy);
   return {
     p,
-    grid: generate(p.tier, p.seed ?? Math.floor(Math.random() * 1000), p.depth),
+    grid: generate(p.tier, p.seed ?? 0, p.depth, p.vein),
     dmg: new Map(), ladders: new Set(),
     px: START_X, py: SURFACE - 1, facing: 1,
     swingMs: p.stats.swingMs, moveMs: p.stats.moveMs,

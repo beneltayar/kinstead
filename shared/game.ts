@@ -18,6 +18,7 @@ export * from './features/farm/defs.ts';
 export * from './features/farm/weather.ts';
 export * from './features/farm/actions.ts';
 export * from './features/mine/defs.ts';
+export { VEIN_SIZE, dailyVein } from './features/mine/engine.ts';
 export * from './registry.ts';
 export * from './core/rng.ts';
 export * from './features/items/defs.ts';

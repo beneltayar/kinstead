@@ -3,6 +3,8 @@ import { RES_ICON, type Resource } from '../core/resources.ts';
 import { SKILLS, SKILL_ICON, TIERS, levelFromXp, xpForLevel } from '../core/skills.ts';
 import type { Player, Town } from '../core/town.ts';
 import { BUILDING_DEFS, SKILL_BUILDING, type BuildingId, TOWNHALL_MAX, effLevel, isBuilding, upgradeCost } from './town/buildings.ts';
+import { VEIN_SIZE, dailyVein } from './mine/engine.ts';
+import { mineDepth } from './mine/defs.ts';
 import { forageLeft } from './items/actions.ts';
 import { PROJECTS, PROJECT_IDS, isDone, projectProgress } from './projects/projects.ts';
 
@@ -19,6 +21,11 @@ export function goals(t: Town, me: Player, now: number): Goal[] {
   const untried = SKILLS.find((s) => !me.xp[s] && effLevel(t.buildings[SKILL_BUILDING[s]], now) > 0);
   if (untried) out.push({ icon: SKILL_ICON[untried], text: `Start here: try the ${BUILDING_DEFS[SKILL_BUILDING[untried]].name} — ${BUILDING_DEFS[SKILL_BUILDING[untried]].blurb}`, kind: 'now', open: SKILL_BUILDING[untried] });
   // now (farm and mine needs already show on the map)
+  const mineLvl = effLevel(t.buildings.mine, now);
+  if (mineLvl > 0) {
+    const v = dailyVein(t.code, now, mineDepth(mineLvl));
+    out.push({ icon: '🟠', text: `Today's rich ore vein: ${v}–${v + VEIN_SIZE}m deep`, kind: 'now', open: 'mine' });
+  }
   const forage = forageLeft(t, now).filter(Boolean).length;
   if (forage) out.push({ icon: '🌿', text: `${forage} forage spot${forage > 1 ? 's' : ''} on the map`, kind: 'now' });
 
@@ -46,10 +53,12 @@ export function goals(t: Town, me: Player, now: number): Goal[] {
     const tier = TIERS.find((x) => x.minLevel > l);
     return tier ? [{ s, tier, l, pct: me.xp[s] / xpForLevel(tier.minLevel) }] : [];
   }).sort((a, b) => b.pct - a.pct)[0];
-  if (next) out.push({ icon: SKILL_ICON[next.s], text: `${next.s[0].toUpperCase() + next.s.slice(1)} ${next.tier.name} at level ${next.tier.minLevel} (you're ${next.l})`, kind: 'today', pct: next.pct });
+  if (next && !untried) out.push({ icon: SKILL_ICON[next.s], text: `${next.s[0].toUpperCase() + next.s.slice(1)} ${next.tier.name} at level ${next.tier.minLevel} (you're ${next.l})`, kind: 'today', pct: next.pct });
 
   // week: the town project
   const proj = PROJECT_IDS.find((id) => !isDone(t, id) && effLevel(th, now) >= PROJECTS[id].townhall);
   if (proj) out.push({ icon: PROJECTS[proj].icon, text: `Town project: ${PROJECTS[proj].name} — ${PROJECTS[proj].reward.toLowerCase()}`, kind: 'week', pct: projectProgress(t, proj), open: 'townhall' });
-  return out;
+  // keep the list short (it sits above the map on phones): at most two 'now' goals
+  const nows = out.filter((g) => g.kind === 'now').slice(0, 2);
+  return [...nows, ...out.filter((g) => g.kind !== 'now')];
 }

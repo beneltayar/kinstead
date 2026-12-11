@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { depthDrain, fmtDelta, fmtItems, item, type RunResult } from '../../../../shared/game.ts';
 import {
-  GAS_ENERGY, HP, MINE_H as H, MINE_W as W, STATION_X, SURFACE, Tile, act as mineAct, createRun, eatSnack, depthOf, rand, runResult, runValue, tick,
+  GAS_ENERGY, HP, VEIN_SIZE, MINE_H as H, MINE_W as W, STATION_X, SURFACE, Tile, act as mineAct, createRun, eatSnack, depthOf, rand, runResult, runValue, tick,
   type MineParams,
 } from '../../../../shared/features/mine/engine.ts';
 
@@ -215,6 +215,7 @@ export function MineGame({ onDone, record, ...params }: Props) {
     <div className="game mine">
       <div className="game-hud">
         <span>⬇ {hud.depth}m <small>(drain ×{depthDrain(hud.depth).toFixed(1)})</small>{record > 0 && (hud.depth > record ? <b className="good"> 🏆 new record!</b> : <small> · record {record}m</small>)}</span>
+        {params.vein !== undefined && <span className={hud.depth >= params.vein && hud.depth < params.vein + VEIN_SIZE ? 'good' : ''}>🟠 rich vein {params.vein}–{params.vein + VEIN_SIZE}m</span>}
         <span>🎒 {fmtDelta(carried) || 'empty'}</span>
         <span>🏦 {fmtDelta(banked) || 'nothing banked'}{fmtItems(r.bankedItems) && ` ${fmtItems(r.bankedItems)}`}</span>
         {fmtItems(r.carriedItems) && <span>🎒 {fmtItems(r.carriedItems)}</span>}
