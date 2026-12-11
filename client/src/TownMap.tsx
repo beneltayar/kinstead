@@ -83,17 +83,6 @@ export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) =>
           const p = iso(x, y);
           return <g key={id} transform={`translate(${p.x} ${p.y})`}><title>{PROJECTS[id].name}</title><ProjectArt id={id} /></g>;
         })}
-        {/* forage spots: first to tap takes the item */}
-        {forageLeft(town, now).map((id, spot) => {
-          if (!id) return null;
-          const p = iso(FORAGE_POS[spot][0], FORAGE_POS[spot][1]);
-          return (
-            <g key={`f${spot}`} transform={`translate(${p.x} ${p.y})`} className="plot forage" onClick={() => act((t) => actions.forage(t, me.id, spot, Date.now()), `Found ${item(id).icon} ${item(id).name}`)}>
-              <Bush />
-              <g className="bubble"><text y="-28" textAnchor="middle" fontSize="16">{item(id).icon}</text></g>
-            </g>
-          );
-        })}
 
         {order.map((id) => {
           const b = town.buildings[id];
@@ -137,6 +126,18 @@ export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) =>
                   <text textAnchor="middle" fontSize="11" fill="white">{pending}</text>
                 </g></g>
               )}
+            </g>
+          );
+        })}
+
+        {/* forage spots: first to tap takes the item */}
+        {forageLeft(town, now).map((id, spot) => {
+          if (!id) return null;
+          const p = iso(FORAGE_POS[spot][0], FORAGE_POS[spot][1]);
+          return (
+            <g key={`f${spot}`} transform={`translate(${p.x} ${p.y})`} className="plot forage" onClick={() => act((t) => actions.forage(t, me.id, spot, Date.now()), `Found ${item(id).icon} ${item(id).name}`)}>
+              <Bush />
+              <g className="bubble"><text y="-28" textAnchor="middle" fontSize="16">{item(id).icon}</text></g>
             </g>
           );
         })}
