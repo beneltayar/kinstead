@@ -32,7 +32,7 @@ export function ProjectsCard({ ctx }: { ctx: Ctx }) {
                   {Object.entries(d.needs).map(([k, n]) => {
                     const given = p.given[k] ?? 0, left = n - given;
                     const have = isResource(k) ? town.resources[k] : bag[k] ?? 0;
-                    const chunk = isResource(k) ? Math.max(1, Math.ceil(n / 10)) : 1;
+                    const chunk = isResource(k) ? Math.max(1, Math.ceil(n / 10)) : n; // items: give all you have in one tap
                     const give = Math.min(left, have, chunk);
                     return (
                       <div key={k} className="need">
