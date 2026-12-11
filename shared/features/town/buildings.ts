@@ -62,6 +62,7 @@ export interface Building {
   level: number; // target level (includes one under construction)
   readyAt: number; // ms; construction done when now >= readyAt
   lastCollected: number; // ms
+  carry?: Delta; // fractions of output not yet collected (slow producers still add up)
   rev?: number; // storage revision (compare-and-set)
 }
 
@@ -89,32 +90,36 @@ export const POST_RATES: Partial<Record<BuildingId, Delta>> = {
 export const postOf = (p: Player) => p.state.post as BuildingId | undefined;
 export const workersAt = (t: Town, id: BuildingId) => t.players.filter((p) => postOf(p) === id);
 
-export function pendingProduction(t: Town, id: BuildingId, now: number): Delta {
+/** Exact output since the last collect, fractions included. */
+function produced(t: Town, id: BuildingId, now: number): Delta {
   const b = t.buildings[id], lvl = effLevel(b, now);
   const rates = sumDelta(IDLE_RATES[id] ?? {}, scaleDelta(POST_RATES[id] ?? {}, workersAt(t, id).length));
-  if (!Object.keys(rates).length || lvl <= 0) return {};
+  if (lvl <= 0) return {};
   // A brand-new building only produces once construction finishes.
   const from = b.level === 1 ? Math.max(b.lastCollected, b.readyAt) : b.lastCollected;
   const hours = Math.max(0, Math.min((now - from) / 3_600_000, STORAGE_HOURS));
-  const out: Delta = {};
-  for (const [r, v] of Object.entries(rates)) {
-    const amt = Math.floor(hours * v! * lvl);
-    if (amt > 0) out[r as Resource] = amt;
-  }
-  return out;
+  return sumDelta(b.carry ?? {}, scaleDelta(rates, hours * lvl));
+}
+const whole = (d: Delta): Delta =>
+  Object.fromEntries(Object.entries(d).map(([r, v]) => [r, Math.floor((v ?? 0) + 1e-9)]).filter(([, v]) => (v as number) > 0));
+
+export const pendingProduction = (t: Town, id: BuildingId, now: number) => whole(produced(t, id, now));
+
+/** Add a building's whole output to the town; keep the fractions; restart its clock (rates may change next). */
+function bank(t: Town, id: BuildingId, now: number): Delta {
+  if (!IDLE_RATES[id] && !POST_RATES[id]) return {}; // nothing to bank: leave the row untouched
+  const raw = produced(t, id, now), got = whole(raw), b = t.buildings[id];
+  const carry = Object.fromEntries(Object.entries(sumDelta(raw, scaleDelta(got, -1))).filter(([, v]) => (v ?? 0) > 1e-9));
+  if (Object.keys(carry).length) b.carry = carry; else delete b.carry;
+  if (effLevel(b, now) > 0) b.lastCollected = now;
+  addDelta(t.resources, got);
+  return got;
 }
 
 export const buildingActions = {
   collect(town: Town, now: number): { town: Town; got: Delta } {
     const t = clone(town);
-    let got: Delta = {};
-    for (const id of BUILDINGS) {
-      const p = pendingProduction(t, id, now);
-      if (!Object.keys(p).length) continue;
-      got = sumDelta(got, p);
-      t.buildings[id].lastCollected = now;
-    }
-    addDelta(t.resources, got);
+    const got = sumDelta(...BUILDINGS.map((id) => bank(t, id, now)));
     return { town: t, got };
   },
 
@@ -133,7 +138,7 @@ export const buildingActions = {
     if (!isUnlocked(t, id, now)) throw new Error(`Needs Town Hall level ${BUILDING_DEFS[id].requires}`);
     if (b.level >= maxLevel(t, id, now)) throw new Error(id === 'townhall' ? 'Max level' : 'Upgrade the Town Hall first');
     pay(t, upgradeCost(id, b.level));
-    addDelta(t.resources, pendingProduction(t, id, now)); // bank idle output at old rate
+    bank(t, id, now); // output so far, at the old level
     b.lastCollected = now;
     b.readyAt = now + buildDurationMs(id, b.level);
     b.level++;

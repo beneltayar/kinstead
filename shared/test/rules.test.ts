@@ -244,4 +244,12 @@ describe('posts', () => {
     expect(moved.resources.stone).toBe(t.resources.stone + 13);
     expect(workersAt(moved, 'mine')).toEqual([]);
   });
+  it('slow producers add up across collects (fractions carry over)', () => {
+    const t0 = makeTown();
+    const me = t0.players[0].id;
+    t0.buildings.forge = { level: 1, readyAt: T0, lastCollected: T0 };
+    let t = actions.post(t0, me, 'forge', T0); // 0.1 gear/h
+    for (let h = 1; h <= 10; h++) t = actions.collect(t, T0 + h * 3_600_000).town;
+    expect(t.resources.gear - t0.resources.gear).toBe(1);
+  });
 });
