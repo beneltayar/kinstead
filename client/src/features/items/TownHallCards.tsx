@@ -11,13 +11,18 @@ export function StorageCard({ ctx }: { ctx: Ctx }) {
     <Card title="📦 Town storage" sub="shared — anyone can take; seeds here are used when anyone plants">
       {!Object.keys(items).length && <p className="muted">Empty. Put items here from your bag, or buy seeds at the Market.</p>}
       <div className="item-grid">
-        {Object.entries(items).map(([id, n]) => (
-          <div key={id} className="item">
-            <span className="icon">{item(id).icon}</span>
-            <b>{item(id).name} ×{n}</b>
-            <button className="secondary small" disabled={!fits(bag, { [id]: 1 }, BAG_SLOTS)} onClick={() => act((t) => actions.take(t, me.id, id, 1), `Took ${item(id).icon}`)}>Take 1</button>
-          </div>
-        ))}
+        {Object.entries(items).map(([id, n]) => {
+          // phones: one tap takes as many as your bag holds, up to 5 (others share this storage)
+          let k = Math.min(n, 5);
+          while (k > 0 && !fits(bag, { [id]: k }, BAG_SLOTS)) k--;
+          return (
+            <div key={id} className="item">
+              <span className="icon">{item(id).icon}</span>
+              <b>{item(id).name} ×{n}</b>
+              <button className="secondary small" disabled={k <= 0} onClick={() => act((t) => actions.take(t, me.id, id, k), `Took ${k}${item(id).icon}`)}>Take {Math.max(k, 1)}</button>
+            </div>
+          );
+        })}
       </div>
     </Card>
   );
