@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAG_SLOTS, actions, buildDurationMs, goals, inv, isDone, levelFromXp, pendingProduction, stats, tileView, xpForLevel } from '../game.ts';
+import { BAG_SLOTS, actions, buildDurationMs, goals, inv, spare, upgradeCost, isDone, levelFromXp, pendingProduction, stats, tileView, xpForLevel } from '../game.ts';
 import { SURFACE, Tile, VEIN_SIZE, act, createRun, dailyVein, deepFind, generate, tick } from '../features/mine/engine.ts';
 import { changedEntities, withBumpedRevs } from '../registry.ts';
 import { T0, makeTown } from './helpers.ts';
@@ -206,5 +206,16 @@ describe('daily vein', () => {
     expect(v + VEIN_SIZE).toBeLessThanOrEqual(40);
     const ore = (g: Tile[][]) => g.slice(SURFACE + v, SURFACE + v + VEIN_SIZE).flat().filter((t) => t === Tile.Ore).length;
     expect(ore(generate(0, 7, 40, v))).toBeGreaterThan(ore(generate(0, 7, 40)));
+  });
+});
+
+describe('market', () => {
+  it('only sells what the next Town Hall does not need', () => {
+    const t = makeTown();
+    t.buildings.market = { level: 1 } as never;
+    const need = upgradeCost('townhall', t.buildings.townhall.level).stone ?? 0;
+    t.resources.stone = need + 10;
+    expect(spare(t, 'stone')).toBe(10);
+    expect(() => actions.sell(t, 'stone', 20, T0)).toThrow();
   });
 });

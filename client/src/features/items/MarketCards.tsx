@@ -1,5 +1,5 @@
 // Market: buy seeds (town 🪙 coins → Town Hall storage) and supplies (your 💰 wages → bag); sell goods for coins.
-import { BAG_SLOTS, MARKET_BUY, RES_ICON, SELL_PRICE, actions, effLevel, fits, inv, item } from '../../../../shared/game.ts';
+import { BAG_SLOTS, MARKET_BUY, RES_ICON, SELL_PRICE, actions, effLevel, fits, inv, item, spare } from '../../../../shared/game.ts';
 import type { Ctx } from '../../App.tsx';
 import { Card } from '../../ui/kit.tsx';
 
@@ -28,17 +28,18 @@ export function MarketCards({ ctx }: { ctx: Ctx }) {
           })}
         </div>
       </Card>
-      <Card title="💱 Sell for town coins" sub="everyone's 🪙 — spent on seeds, upgrades and town projects">
+      <Card title="💱 Sell for town coins" sub="everyone's 🪙 — only what the next Town Hall doesn't need (spare) can be sold">
         <div className="item-grid">
           {(Object.keys(SELL_PRICE) as (keyof typeof SELL_PRICE)[]).map((r) => {
             const per = SELL_PRICE[r];
             const lot = per >= 1 ? 1 : Math.round(1 / per) * 5;
+            const left = spare(town, r); // never what the next Town Hall still needs
             return (
               <div key={r} className="item">
                 <span className="icon">{RES_ICON[r]}</span>
                 <b>{r}</b>
-                <small>{lot} → 🪙 {Math.floor(lot * per)}</small>
-                <button className="secondary small" disabled={town.resources[r] < lot} onClick={() => act((t) => actions.sell(t, r, lot, Date.now()), `Sold ${lot}${RES_ICON[r]}`)}>Sell {lot}</button>
+                <small>{lot} → 🪙 {Math.floor(lot * per)} · spare {left}</small>
+                <button className="secondary small" disabled={left < lot} onClick={() => act((t) => actions.sell(t, r, lot, Date.now()), `Sold ${lot}${RES_ICON[r]}`)}>Sell {lot}</button>
               </div>
             );
           })}

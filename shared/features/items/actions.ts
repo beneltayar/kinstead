@@ -2,11 +2,14 @@
 import type { Resource } from '../../core/resources.ts';
 import { clone, pay, type Player, type Town } from '../../core/town.ts';
 import { hash01 } from '../../core/rng.ts';
-import { effLevel } from '../town/buildings.ts';
+import { effLevel, upgradeCost } from '../town/buildings.ts';
 import { CRAFTS, FORAGE_LOOT, MARKET_BUY, SELL_PRICE, item, pickLoot, type Items, type Slot } from './defs.ts';
 import { BAG_SLOTS, STORAGE_SLOTS, addItems, invMut, removeItems } from './inventory.ts';
 
 const meOf = (t: Town, id: string) => t.players.find((p) => p.id === id)!;
+/** What the town can sell: stock beyond what the next Town Hall upgrade needs. */
+export const spare = (t: Town, r: Resource) => Math.max(0, Math.floor(t.resources[r] - (upgradeCost('townhall', t.buildings.townhall.level)[r] ?? 0)));
+
 export const storageOf = (t: Town): Items => (t.storage ??= { items: {}, rev: 0 }).items;
 
 /** Wages: your personal cut of what you produce (a fifth of the xp you earn). */
@@ -98,6 +101,7 @@ export const itemActions = {
     if (effLevel(t.buildings.market, now) < 1) throw new Error('Build the Market first');
     const coins = Math.floor(n * SELL_PRICE[res]);
     if (coins < 1) throw new Error('Sell more to earn a coin');
+    if (n > spare(t, res)) throw new Error('The Town Hall still needs that');
     pay(t, { [res as Resource]: n });
     t.resources.coins += coins;
     return t;
