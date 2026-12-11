@@ -5,6 +5,8 @@ import type { Player, Town } from '../core/town.ts';
 import { BUILDING_DEFS, SKILL_BUILDING, type BuildingId, TOWNHALL_MAX, effLevel, isBuilding, upgradeCost } from './town/buildings.ts';
 import { VEIN_SIZE, dailyVein } from './mine/engine.ts';
 import { mineDepth } from './mine/defs.ts';
+import { SEEDS } from './farm/defs.ts';
+import { SEASON_BONUS, inSeason } from './farm/actions.ts';
 import { forageLeft } from './items/actions.ts';
 import { PROJECTS, PROJECT_IDS, isDone, projectProgress } from './projects/projects.ts';
 
@@ -21,6 +23,10 @@ export function goals(t: Town, me: Player, now: number): Goal[] {
   const untried = SKILLS.find((s) => !me.xp[s] && effLevel(t.buildings[SKILL_BUILDING[s]], now) > 0);
   if (untried) out.push({ icon: SKILL_ICON[untried], text: `Start here: try the ${BUILDING_DEFS[SKILL_BUILDING[untried]].name} — ${BUILDING_DEFS[SKILL_BUILDING[untried]].blurb}`, kind: 'now', open: SKILL_BUILDING[untried] });
   // now (farm and mine needs already show on the map)
+  if (effLevel(t.buildings.farm, now) > 0) {
+    const c = SEEDS[inSeason(now)];
+    out.push({ icon: c.icon, text: `In season this week: ${c.name} — ×${SEASON_BONUS} harvest`, kind: 'week', open: 'farm' });
+  }
   const mineLvl = effLevel(t.buildings.mine, now);
   if (mineLvl > 0) {
     const v = dailyVein(t.code, now, mineDepth(mineLvl));

@@ -18,6 +18,13 @@ import { settle, soilGrade, tileView } from './weather.ts';
 type Growing = Extract<TileState, { s: 'growing' }>;
 /** Yield bonus for a crop that never went dry and was harvested on time. */
 export const PERFECT_BONUS = 1.25;
+/** One crop is in season each week (same for every town): it yields more. */
+export const SEASON_BONUS = 1.5;
+const WEEK_MS = 7 * 86_400_000;
+export const inSeason = (now: number): SeedId => {
+  const crops = (Object.keys(SEEDS) as SeedId[]).filter((k) => !SEEDS[k].free);
+  return crops[Math.floor(now / WEEK_MS) % crops.length];
+};
 /** A crop is perfect if it never went dry and is picked promptly (within 15% of its grow time). */
 export const stillPerfect = (v: { fert?: boolean; planted: number; need: number }, now: number) => !v.fert && now - v.planted <= v.need * 1.15;
 
@@ -115,7 +122,7 @@ export const farmActions = {
     if (v.s !== 'growing' || !v.ripe) throw new Error('Not ripe yet');
     const st = stats(t, me.id, now);
     const perfect = stillPerfect(v, now);
-    const r = harvestResult(v.seed, soilGrade(v), levelFromXp(me.xp.farming), st['yield.farming'] * (perfect ? PERFECT_BONUS : 1));
+    const r = harvestResult(v.seed, soilGrade(v), levelFromXp(me.xp.farming), st['yield.farming'] * (perfect ? PERFECT_BONUS : 1) * (v.seed === inSeason(now) ? SEASON_BONUS : 1));
     addDelta(t.resources, r.gain);
     r.xp = Math.floor(r.xp * st['xp.farming']);
     const p = t.players.find((x) => x.id === me.id)!;

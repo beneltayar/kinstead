@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAG_SLOTS, actions, buildDurationMs, goals, inv, spare, upgradeCost, isDone, levelFromXp, pendingProduction, stats, tileView, xpForLevel } from '../game.ts';
+import { BAG_SLOTS, actions, buildDurationMs, goals, inSeason, inv, spare, upgradeCost, isDone, levelFromXp, pendingProduction, stats, tileView, xpForLevel } from '../game.ts';
 import { SURFACE, Tile, VEIN_SIZE, act, createRun, dailyVein, deepFind, generate, tick } from '../features/mine/engine.ts';
 import { changedEntities, withBumpedRevs } from '../registry.ts';
 import { T0, makeTown } from './helpers.ts';
@@ -217,5 +217,13 @@ describe('market', () => {
     t.resources.stone = need + 10;
     expect(spare(t, 'stone')).toBe(10);
     expect(() => actions.sell(t, 'stone', 20, T0)).toThrow();
+  });
+});
+
+describe('seasons', () => {
+  it('one paid crop is in season per week', () => {
+    const a = inSeason(T0), b = inSeason(T0 + 7 * 86_400_000);
+    expect(a).not.toBe('sprouts');
+    expect(a).not.toBe(b);
   });
 });
