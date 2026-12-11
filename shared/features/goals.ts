@@ -23,10 +23,6 @@ export function goals(t: Town, me: Player, now: number): Goal[] {
   const untried = SKILLS.find((s) => !me.xp[s] && effLevel(t.buildings[SKILL_BUILDING[s]], now) > 0);
   if (untried) out.push({ icon: SKILL_ICON[untried], text: `Start here: try the ${BUILDING_DEFS[SKILL_BUILDING[untried]].name} — ${BUILDING_DEFS[SKILL_BUILDING[untried]].blurb}`, kind: 'now', open: SKILL_BUILDING[untried] });
   // now (farm and mine needs already show on the map)
-  if (effLevel(t.buildings.farm, now) > 0) {
-    const c = SEEDS[inSeason(now)];
-    out.push({ icon: c.icon, text: `In season this week: ${c.name} — ×${SEASON_BONUS} harvest`, kind: 'week', open: 'farm' });
-  }
   const mineLvl = effLevel(t.buildings.mine, now);
   if (mineLvl > 0) {
     const v = dailyVein(t.code, now, mineDepth(mineLvl));
@@ -64,7 +60,12 @@ export function goals(t: Town, me: Player, now: number): Goal[] {
   // week: the town project
   const proj = PROJECT_IDS.find((id) => !isDone(t, id) && effLevel(th, now) >= PROJECTS[id].townhall);
   if (proj) out.push({ icon: PROJECTS[proj].icon, text: `Town project: ${PROJECTS[proj].name} — ${PROJECTS[proj].reward.toLowerCase()}`, kind: 'week', pct: projectProgress(t, proj), open: 'townhall' });
-  // keep the list short (it sits above the map on phones): at most two 'now' goals
+  // lowest priority: drops off first when the list is full
+  if (effLevel(t.buildings.farm, now) > 0) {
+    const c = SEEDS[inSeason(now)];
+    out.push({ icon: c.icon, text: `In season this week: ${c.name} — ×${SEASON_BONUS} harvest`, kind: 'week', open: 'farm' });
+  }
+  // keep the list short (it sits above the map on phones): at most two 'now' goals, four in all
   const nows = out.filter((g) => g.kind === 'now').slice(0, 2);
-  return [...nows, ...out.filter((g) => g.kind !== 'now')];
+  return [...nows, ...out.filter((g) => g.kind !== 'now')].slice(0, 4);
 }
