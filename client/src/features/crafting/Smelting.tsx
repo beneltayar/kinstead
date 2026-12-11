@@ -52,7 +52,8 @@ export function Smelting({ tier, max, onDone }: CraftProps) {
       </div>
       <div className="xpbar" style={{ width: 200 }}><div style={{ width: `${s.progress * 100}%` }} /></div>
       <button className="big"
-        onPointerDown={() => (held.current = true)} onPointerUp={() => (held.current = false)} onPointerLeave={() => (held.current = false)}>
+        onPointerDown={() => (held.current = true)} onPointerUp={() => (held.current = false)}
+        onPointerLeave={() => (held.current = false)} onPointerCancel={() => (held.current = false)} onContextMenu={(e) => e.preventDefault()}>
         🔥 Hold to pump
       </button>
       <Pop fb={fb} idle="Keep the heat in the band. The bright core smelts twice as fast." />

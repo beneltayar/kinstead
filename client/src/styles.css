@@ -7,7 +7,9 @@
 body { margin: 0; -webkit-tap-highlight-color: transparent; }
 /* phones: no double-tap zoom or text selection while tapping fast in games */
 button, .game, .plot { touch-action: manipulation; }
-.game { user-select: none; -webkit-user-select: none; }
+.game { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* press-and-hold controls own the gesture (no scroll/zoom stealing the press) */
+.game button, .dpad button, .mill { touch-action: none; }
 h1, h2, h3 { margin: 0.2em 0; }
 h2 { font-size: 1.15rem; text-transform: capitalize; }
 h3 { font-size: 1rem; }
