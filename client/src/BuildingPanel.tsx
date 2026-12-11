@@ -152,7 +152,7 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
               {skill !== 'farming' && (
                 <div className="tiers">
                   {TIERS.map((t, i) => (
-                    <button key={t.name} disabled={sl < t.minLevel} onClick={() => startPlay(i)}>
+                    <button key={t.name} disabled={sl < t.minLevel || (!!RECIPES[skill] && maxCrafts(town.resources, RECIPES[skill]!) === 0)} onClick={() => startPlay(i)}>
                       {sl < t.minLevel ? `🔒 ${t.name} (lv ${t.minLevel})` : `▶ ${t.name} ×${t.rewardMult}`}
                     </button>
                   ))}

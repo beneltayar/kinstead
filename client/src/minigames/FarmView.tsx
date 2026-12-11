@@ -3,7 +3,7 @@
 // for slower, bigger crops. Tap a tile to do the next thing it needs.
 import { useState } from 'react';
 import {
-  FARM_COLS, FERTILIZER_COST, FERTILIZER_LEVEL, SEEDS, SOIL_NAMES, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN, actions,
+  FARM_COLS, canAfford, FERTILIZER_COST, FERTILIZER_LEVEL, SEEDS, SOIL_NAMES, SPRINKLER_COST, SPRINKLER_LEVEL, TERRAIN, actions,
   effLevel, farmSize, fmtDelta, isRaining, levelFromXp, nextWeatherChange, soilGrade, terrainAt, tileView, tillMs,
   wateringMs, workSlots, type SeedId, type Town,
 } from '../../../shared/game.ts';
@@ -98,19 +98,20 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
         {(Object.keys(SEEDS) as SeedId[]).map((id) => {
           const s = SEEDS[id];
           const locked = lvl < s.minLevel;
+          const broke = !canAfford(town.resources, s.cost);
           return (
-            <button key={id} className={`seed ${seed === id && !fert ? 'on' : ''}`} disabled={locked}
+            <button key={id} className={`seed ${seed === id && !fert ? 'on' : ''}`} disabled={locked || broke}
               onClick={() => { setSeed(id); setFert(false); }}
               title={`Grows in ${fmtDur(s.growMs)} · base yield ${s.yield}🌾 · needs ${SOIL_NAMES[s.minSoil].toLowerCase()}+ ${fmtDelta(s.cost) && '· costs ' + fmtDelta(s.cost)}`}>
               {locked ? '🔒' : s.icon} {s.name} <small>{locked ? `lv ${s.minLevel}` : `${fmtDur(s.growMs)} · ${SOIL_NAMES[s.minSoil].split(' ')[0]}+`}</small>
             </button>
           );
         })}
-        <button className={`seed ${fert ? 'on' : ''}`} disabled={lvl < FERTILIZER_LEVEL} onClick={() => setFert((f) => !f)}
+        <button className={`seed ${fert ? 'on' : ''}`} disabled={lvl < FERTILIZER_LEVEL || !canAfford(town.resources, FERTILIZER_COST)} onClick={() => setFert((f) => !f)}
           title={`Halves remaining grow time · costs ${fmtDelta(FERTILIZER_COST)}`}>
           {lvl < FERTILIZER_LEVEL ? '🔒' : '🧪'} Fertilizer <small>{lvl < FERTILIZER_LEVEL ? `lv ${FERTILIZER_LEVEL}` : fmtDelta(FERTILIZER_COST)}</small>
         </button>
-        <button className={`seed ${mode === 'sprinkler' ? 'on' : ''}`} disabled={lvl < SPRINKLER_LEVEL}
+        <button className={`seed ${mode === 'sprinkler' ? 'on' : ''}`} disabled={lvl < SPRINKLER_LEVEL || !canAfford(town.resources, SPRINKLER_COST)}
           onClick={() => setMode((m) => (m === 'sprinkler' ? 'plant' : 'sprinkler'))} title="Keeps a tile wet forever">
           {lvl < SPRINKLER_LEVEL ? '🔒' : '🚿'} Sprinkler <small>{lvl < SPRINKLER_LEVEL ? `lv ${SPRINKLER_LEVEL}` : fmtDelta(SPRINKLER_COST)}</small>
         </button>
