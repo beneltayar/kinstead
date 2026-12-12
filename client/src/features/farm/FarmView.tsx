@@ -59,8 +59,10 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
   const name = (id: string) => town.players.find((p) => p.id === id)?.name ?? '?';
   const working = town.farm.filter((f) => f.state.s === 'tilling' && f.state.by === me.id && now < f.state.until).length;
 
+  const nextUnlock = ([...(Object.values(SEEDS).map((x) => [x.name, x.minLevel] as const)), ['Fertilizer', FERTILIZER_LEVEL], ['Sprinkler', SPRINKLER_LEVEL]] as const)
+    .filter(([, l]) => l > lvl).sort((a, b) => a[1] - b[1])[0];
   return (
-    <Card className={`field-card ${raining ? 'raining' : ''}`} title="🌾 The field" right={
+    <Card className={`field-card ${raining ? 'raining' : ''}`} title="🌾 The field" sub="Crops only grow while the soil is wet: water them, wait for rain, or install sprinklers. ⭐ = on track for a 🌟 Perfect crop (+25%): never let it dry, harvest on time. Clear meadow, rocky ground and forest for richer soil: slower crops, bigger harvests. Tougher land needs a better hoe." right={
       <span className={`weather ${raining ? 'rain' : ''}`}>
         {raining ? `🌧️ Raining${perkLevel('clouds', me) ? ` · stops in ${fmtDur(weatherIn)}` : ''}` : `☀️ Dry${perkLevel('forecast', me) ? ` · rain in ${fmtDur(weatherIn)}` : ''}`}
       </span>}>
@@ -69,33 +71,33 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
         <small>working {working}/{workSlots(lvl)} tiles · watering lasts {fmtDur(stats(town, me.id, now).wateringMs)}</small>
       </div>
       <div className="seed-bar">
-        {(Object.keys(SEEDS) as SeedId[]).map((id) => {
+        {(Object.keys(SEEDS) as SeedId[]).filter((id) => lvl >= SEEDS[id].minLevel).map((id) => {
           const s = SEEDS[id];
-          const locked = lvl < s.minLevel;
           const seeds = s.free ? Infinity : (inv(me).bag[seedItem(id)] ?? 0) + (town.storage?.items[seedItem(id)] ?? 0);
           const broke = seeds === 0;
           return (
-            <button key={id} className={`seed ${seed === id && !fert ? 'on' : ''}`} disabled={locked || broke}
+            <button key={id} className={`seed ${seed === id && !fert ? 'on' : ''}`} disabled={broke}
               onClick={() => { setSeed(id); setFert(false); }}
               title={`Grows in ${fmtDur(s.growMs)} · base yield ${s.yield}🌾 · needs ${SOIL_NAMES[s.minSoil].toLowerCase()}+`}>
-              {locked ? '🔒' : s.icon} {s.name} {!s.free && !locked && <span className="badge">{seeds}</span>}
-              <small>{locked ? `lv ${s.minLevel}` : `${fmtDur(s.growMs)} · ${SOIL_NAMES[s.minSoil].split(' ')[0]}+ soil`}</small>
-              <small className="yield">→ {fmtDelta(harvestResult(id, s.minSoil, lvl, stats(town, me.id, now)['yield.farming']).gain)}{broke && !locked && ' · no seeds'}</small>
+              {s.icon} {s.name} {!s.free && <span className="badge">{seeds}</span>}
+              <small>{fmtDur(s.growMs)} · {SOIL_NAMES[s.minSoil].split(' ')[0]}+ soil</small>
+              <small className="yield">→ {fmtDelta(harvestResult(id, s.minSoil, lvl, stats(town, me.id, now)['yield.farming']).gain)}{broke && ' · no seeds'}</small>
               {id === inSeason(now) && <small className="good">🌟 in season ×{SEASON_BONUS}</small>}
             </button>
           );
         })}
-        <button className={`seed ${fert ? 'on' : ''}`} disabled={lvl < FERTILIZER_LEVEL || !canAfford(town.resources, FERTILIZER_COST)} onClick={() => setFert((f) => !f)}
+        {lvl >= FERTILIZER_LEVEL && <button className={`seed ${fert ? 'on' : ''}`} disabled={!canAfford(town.resources, FERTILIZER_COST)} onClick={() => setFert((f) => !f)}
           title={`Halves remaining grow time · costs ${fmtDelta(FERTILIZER_COST)}`}>
-          {lvl < FERTILIZER_LEVEL ? '🔒' : '🧪'} Fertilizer <small>{lvl < FERTILIZER_LEVEL ? `lv ${FERTILIZER_LEVEL}` : fmtDelta(FERTILIZER_COST)}</small>
+          🧪 Fertilizer <small>{fmtDelta(FERTILIZER_COST)}</small>
           <small className="yield">→ grows 2× faster</small>
-        </button>
-        <button className={`seed ${mode === 'sprinkler' ? 'on' : ''}`} disabled={lvl < SPRINKLER_LEVEL || !canAfford(town.resources, SPRINKLER_COST)}
+        </button>}
+        {lvl >= SPRINKLER_LEVEL && <button className={`seed ${mode === 'sprinkler' ? 'on' : ''}`} disabled={!canAfford(town.resources, SPRINKLER_COST)}
           onClick={() => setMode((m) => (m === 'sprinkler' ? 'plant' : 'sprinkler'))} title="Keeps a tile wet forever">
-          {lvl < SPRINKLER_LEVEL ? '🔒' : '🚿'} Sprinkler <small>{lvl < SPRINKLER_LEVEL ? `lv ${SPRINKLER_LEVEL}` : fmtDelta(SPRINKLER_COST)}</small>
+          🚿 Sprinkler <small>{fmtDelta(SPRINKLER_COST)}</small>
           <small className="yield">→ tile always wet</small>
-        </button>
+        </button>}
       </div>
+      {nextUnlock && <small className="muted">🔒 Next: {nextUnlock[0]} at farming level {nextUnlock[1]}</small>}
 
       <div className="field" style={{ gridTemplateColumns: `repeat(${FARM_COLS}, 1fr)` }}>
         {town.farm.map((tile) => {
@@ -136,11 +138,6 @@ export function FarmView({ ctx }: { ctx: Ctx }) {
           );
         })}
       </div>
-      <p className="hint">
-        Crops only grow while the soil is wet: water them, wait for rain, or install sprinklers. ⭐ = still on track for a 🌟 Perfect crop (+25%): never let it dry, harvest on time.
-        Start on the starter plots with quick Sprouts. Clear meadow, rocky ground and forest for richer soil:
-        slower crops, much bigger harvests. Tougher land needs a better hoe.
-      </p>
     </Card>
   );
 }
