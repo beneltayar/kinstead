@@ -1,3 +1,4 @@
+import { useState } from 'react';
 // 2.5D isometric town map drawn in SVG. Click a building to enter it.
 import {
   BUILDINGS, BUILDING_DEFS, effLevel, workersAt, isBuilding, isUnlocked, pendingProduction, fmtDelta,
@@ -43,6 +44,7 @@ export function fmtDur(ms: number) {
 }
 
 export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) => void }) {
+  const [allGoals, setAllGoals] = useState(false);
   const { town, now, me, act } = ctx;
   const order = [...BUILDINGS].sort((a, b) => PLOTS[a][0] + PLOTS[a][1] - (PLOTS[b][0] + PLOTS[b][1]));
   const minX = iso(0, N).x - TW / 2, maxX = iso(N, 0).x + TW / 2;
@@ -51,12 +53,13 @@ export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) =>
   return (
     <div className="map-area">
       <div className="goals">
-        {gs.map((g, i) => (
+        {(allGoals ? gs : gs.slice(0, 1)).map((g, i) => (
           <button key={i} className={`goal ${g.kind}`} onClick={() => g.open && onOpen(g.open as BuildingId)} disabled={!g.open}>
             <span>{g.icon}</span>
             <span className="goal-text">{g.text}{g.pct !== undefined && <span className="goal-bar"><span style={{ width: `${Math.max(3, Math.min(100, g.pct * 100))}%` }} /></span>}</span>
           </button>
         ))}
+        {gs.length > 1 && <button className="goal more" onClick={() => setAllGoals(!allGoals)}>{allGoals ? 'Fewer goals ▴' : `+${gs.length - 1} more goals ▾`}</button>}
       </div>
       <div className="map-wrap" ref={(el) => { if (el && !el.dataset.centered) { el.dataset.centered = "1"; el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2; } }}>
       <svg className="map" viewBox={`${minX} -120 ${maxX - minX} ${N * TH + 160}`}>
