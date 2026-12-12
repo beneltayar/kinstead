@@ -59,10 +59,9 @@ export function IdleCard({ ctx, id }: { ctx: Ctx; id: BuildingId }) {
     to ? `${me.name} started working at the ${BUILDING_DEFS[id].name}` : undefined);
   return (
     <Card title="👷 At work here" sub={`each worker adds ${per}/h for the town · stores up to ${STORAGE_HOURS}h`}>
-      <p>{workers.length ? workers.map((p) => p.name).join(', ') : 'Nobody right now.'}</p>
-      <p>Stored: {fmtDelta(pending) || 'nothing yet'}</p>
+      <p>{workers.length ? `👷 ${workers.map((p) => p.name).join(', ')}` : 'Nobody works here yet.'}</p>
       <div className="row">
-        <button disabled={!Object.keys(pending).length} onClick={collect}>Collect</button>
+        {Object.keys(pending).length > 0 && <button onClick={collect}>Collect {fmtDelta(pending, '+')}</button>}
         {here
           ? <button className="secondary" onClick={() => post(null)}>Stop working here</button>
           : <button className="secondary" onClick={() => post(id)}>{postOf(me) ? `Move here from the ${BUILDING_DEFS[postOf(me)!].name}` : 'Work here'}</button>}
