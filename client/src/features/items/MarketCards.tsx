@@ -7,6 +7,9 @@ export function MarketCards({ ctx }: { ctx: Ctx }) {
   const { town, me, now, act } = ctx;
   const i = inv(me);
   const th = effLevel(town.buildings.townhall, now);
+  const sellable = (Object.keys(SELL_PRICE) as (keyof typeof SELL_PRICE)[])
+    .map((r) => { const per = SELL_PRICE[r]; return { r, per, lot: per >= 1 ? 1 : Math.round(1 / per) * 5 }; })
+    .filter(({ r, lot }) => spare(town, r) >= lot); // never what the next Town Hall still needs
   return (
     <>
       <Card title="🛒 Buy" sub="seeds with town 🪙 (go to Town Hall storage) · supplies with your 💰 (go to your bag)">
@@ -28,22 +31,16 @@ export function MarketCards({ ctx }: { ctx: Ctx }) {
           })}
         </div>
       </Card>
-      <Card title="💱 Sell for town coins" sub="everyone's 🪙 — only what the next Town Hall doesn't need (spare) can be sold">
-        <div className="item-grid">
-          {(Object.keys(SELL_PRICE) as (keyof typeof SELL_PRICE)[]).map((r) => {
-            const per = SELL_PRICE[r];
-            const lot = per >= 1 ? 1 : Math.round(1 / per) * 5;
-            const left = spare(town, r); // never what the next Town Hall still needs
-            return (
-              <div key={r} className="item">
-                <span className="icon">{RES_ICON[r]}</span>
-                <b>{r}</b>
-                <small>{lot} → 🪙 {Math.floor(lot * per)} · spare {left}</small>
-                <button className="secondary small" disabled={left < lot} onClick={() => act((t) => actions.sell(t, r, lot, Date.now()), `Sold ${lot}${RES_ICON[r]}`)}>Sell {lot}</button>
-              </div>
-            );
-          })}
-        </div>
+      <Card title="💱 Sell for town coins" sub="Coins go to everyone's 🪙. Only what the next Town Hall doesn't need (spare) can be sold.">
+        {sellable.length === 0 ? <small className="muted">Nothing spare to sell yet.</small> : (
+          <div className="chips">
+            {sellable.map(({ r, lot, per }) => (
+              <button key={r} className="secondary small" onClick={() => act((t) => actions.sell(t, r, lot, Date.now()), `Sold ${lot}${RES_ICON[r]}`)}>
+                {lot}{RES_ICON[r]} → 🪙{Math.floor(lot * per)}
+              </button>
+            ))}
+          </div>
+        )}
       </Card>
     </>
   );

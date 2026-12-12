@@ -156,9 +156,11 @@ button:disabled, button.secondary:disabled, .seed:disabled, .seed.on:disabled {
 @keyframes rainfall { to { transform: translate(-30px, 900px); } }
 
 /* Card title from the UI kit */
-.card-title { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; border-bottom: 1px solid #ecdfcc; padding-bottom: 0.45rem; margin-bottom: 0.25rem; }
-.card-title h3 { margin: 0; font-size: 0.82rem; letter-spacing: 0.06em; text-transform: uppercase; color: #8a5a35; }
-.card-title h3 small { text-transform: none; letter-spacing: 0; font-size: 0.8rem; }
+.card-title { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.card-title h3 { margin: 0; font-size: 1.05rem; color: #6b4426; display: flex; align-items: center; gap: 0.4rem; }
+button.help { width: 1.4rem; height: 1.4rem; padding: 0; border-radius: 50%; font-size: 0.8rem; background: #ecdfcc; color: #8a5a35; }
+.card-help { color: var(--muted); background: #f8f0e3; border-radius: 8px; padding: 0.4rem 0.6rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 
 /* Items */
 .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.5rem; }

@@ -50,7 +50,7 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
         <h2>{def.name} <small>{lvl > 0 ? `level ${lvl}` : 'not built'}</small></h2>
         <span />
       </div>
-      <p className="muted">{def.blurb}</p>
+      {lvl === 0 && <p className="muted">{def.blurb}</p>}
       {/* play first: the game and what you do here, then upgrades and stats */}
       {skill && lvl > 0 && <SkillCard ctx={ctx} skill={skill} onPlay={play} />}
       {skill === 'mining' && lvl > 0 && <RaidCard ctx={ctx} />}

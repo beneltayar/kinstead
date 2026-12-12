@@ -1,16 +1,19 @@
 // Shared UI building blocks. Use these instead of ad-hoc cards, bars and cost buttons.
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { canAfford, fmtDelta, type Delta, type Resources } from '../../../shared/game.ts';
 
+/** A card. `sub` is the explanation: hidden behind a small "?" so panels read like a game, not a form. */
 export function Card({ title, sub, right, children, className = '' }: { title?: ReactNode; sub?: ReactNode; right?: ReactNode; children?: ReactNode; className?: string }) {
+  const [help, setHelp] = useState(false);
   return (
     <div className={`card ${className}`}>
       {title && (
         <div className="card-title">
-          <h3>{title} {sub && <small>{sub}</small>}</h3>
+          <h3>{title}{sub && <button className="help" aria-label="What is this?" onClick={() => setHelp(!help)}>?</button>}</h3>
           {right}
         </div>
       )}
+      {help && <small className="card-help">{sub}</small>}
       {children}
     </div>
   );
