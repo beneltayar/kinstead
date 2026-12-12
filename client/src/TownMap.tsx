@@ -1,7 +1,7 @@
 // 2.5D isometric town map drawn in SVG. Click a building to enter it.
 import {
   BUILDINGS, BUILDING_DEFS, effLevel, workersAt, isBuilding, isUnlocked, pendingProduction, fmtDelta,
-  actions, fieldCounts, forageLeft, goals, item, PROJECTS, PROJECT_IDS, isDone, type ProjectId,
+  actions, bossOf, raidDamage, raidHp, raidOf, fieldCounts, forageLeft, goals, item, PROJECTS, PROJECT_IDS, isDone, type ProjectId,
   type Town, type Player,
   type BuildingId,
 } from '../../shared/game.ts';
@@ -104,6 +104,9 @@ export function TownMap({ ctx, onOpen }: { ctx: Ctx; onOpen: (id: BuildingId) =>
                 </g>
               )}
               {building && <g transform={lvl > 0 ? 'translate(0 -6)' : ''}><Scaffold /></g>}
+              {id === 'mine' && lvl > 0 && !raidOf(town, now).doneAt && (
+                <g transform="translate(40 -18)"><title>{`${bossOf(now).name}: ${raidHp(town) - raidDamage(raidOf(town, now))} hp left`}</title><circle cy="-6" r="13" fill="#fffaf2" stroke="#a3402c" strokeWidth="2" /><text fontSize="16" textAnchor="middle">{bossOf(now).icon}</text></g>
+              )}
               <g transform="translate(0 34)">
                 <rect x="-46" y="-11" width="92" height="18" rx="9" fill="#fffaf2e6" />
                 {workersAt(town, id).map((w, i) => (
