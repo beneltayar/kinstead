@@ -76,6 +76,7 @@ Costs as `Delta`, unlocks as `requires`. Prefer tuning a number in a table to ad
 - `shared/game.ts` — public barrel; import rules from here.
 - `shared/core/stats.ts` — stat providers (add equipment/boosts here as a new provider).
 - `shared/registry.ts` — shared entity kinds (add a kind for a new shared object).
+  Example: `shared/features/raids/` (weekly boss, kind `raid`, one row per week, no migration).
 - `client/src/api.ts` `persist()` — the only write path; actions never talk to Supabase.
   Phones drop requests: only `retry()` requests that are safe to repeat (overwrites, `add_res_once` with its op id).
 - `client/src/ui/kit.tsx` — Card, ProgressBar, CostButton.
