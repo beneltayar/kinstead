@@ -223,4 +223,7 @@ button.small { padding: 0.25rem 0.55rem; font-size: 0.8rem; }
   .mine-canvas { width: auto; height: calc(100svh - 135px); }
   .thermo { height: 140px; }
   .goals { max-height: 40svh; overflow-y: auto; }
+  .topbar { flex-wrap: nowrap; padding-block: 0.3rem; }
+  .topbar .resources { flex-wrap: nowrap; overflow-x: auto; min-width: 0; }
+  .topbar .code { display: none; }
 }
