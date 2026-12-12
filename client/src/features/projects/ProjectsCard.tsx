@@ -1,3 +1,4 @@
+import { useState } from 'react';
 // Town projects: big shared goals. Chip in from the town's stock or your bag; finished projects
 // give everyone a permanent bonus and appear on the map.
 import {
@@ -10,23 +11,25 @@ export function ProjectsCard({ ctx }: { ctx: Ctx }) {
   const { town, me, now, act } = ctx;
   const th = effLevel(town.buildings.townhall, now);
   const bag = inv(me).bag;
+  const shown = PROJECT_IDS.filter((id) => th >= PROJECTS[id].townhall);
+  const [open, setOpen] = useState(shown.find((id) => !isDone(town, id))); // one project open at a time
   const name = (id: string) => town.players.find((p) => p.id === id)?.name ?? '?';
   return (
     <Card title="🏗️ Town projects" sub="big goals for everyone — each one finished helps the whole town forever">
-      {PROJECT_IDS.filter((id) => th >= PROJECTS[id].townhall).map((id) => {
+      {shown.map((id) => {
         const d = PROJECTS[id];
         const p = projectOf(town, id);
         const top = Object.entries(p.by).sort((a, b) => b[1] - a[1]).map(([pid, pts]) => `${name(pid)} ${Math.round(pts / Object.keys(d.needs).length)}%`).join(' · ');
         return (
           <div key={id} className={`project ${isDone(town, id) ? 'done' : ''}`}>
-            <div className="perk-head">
-              <span>{d.icon} <b>{d.name}</b> <small>{d.blurb}</small></span>
+            <div className="perk-head" onClick={() => setOpen(open === id ? undefined : id)} style={{ cursor: 'pointer' }}>
+              <span>{d.icon} <b>{d.name}</b> {open !== id && !isDone(town, id) && <small className="muted">▾</small>}</span>
               <span className="badge">{isDone(town, id) ? '✅ Built' : `${Math.round(projectProgress(town, id) * 100)}%`}</span>
             </div>
-            <small className="good">🎁 {d.reward}</small>
-            {!isDone(town, id) && (
+            {!isDone(town, id) && <ProgressBar pct={projectProgress(town, id) * 100} />}
+            {(open === id || isDone(town, id)) && <small className="good">🎁 {d.reward}</small>}
+            {open === id && !isDone(town, id) && (
               <>
-                <ProgressBar pct={projectProgress(town, id) * 100} />
                 <div className="needs">
                   {Object.entries(d.needs).map(([k, n]) => {
                     const given = p.given[k] ?? 0, left = n - given;
@@ -49,7 +52,7 @@ export function ProjectsCard({ ctx }: { ctx: Ctx }) {
                 </div>
               </>
             )}
-            {top && <small className="muted">Built by: {top}</small>}
+            {open === id && top && <small className="muted">Built by: {top}</small>}
           </div>
         );
       })}

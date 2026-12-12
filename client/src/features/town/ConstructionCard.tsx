@@ -41,13 +41,9 @@ export function ConstructionCard({ ctx, id }: { ctx: Ctx; id: BuildingId }) {
 
 export function UnlocksCard({ ctx }: { ctx: Ctx }) {
   const lvl = effLevel(ctx.town.buildings.townhall, ctx.now);
-  return (
-    <Card title="Unlocks">
-      {Object.entries(BUILDING_DEFS).filter(([, d]) => d.requires > 1).map(([k, d]) => (
-        <p key={k}>{lvl >= d.requires ? '✅' : '🔒'} {d.name} — Town Hall {d.requires}</p>
-      ))}
-    </Card>
-  );
+  const locked = Object.values(BUILDING_DEFS).filter((d) => d.requires > lvl);
+  if (!locked.length) return null;
+  return <Card title="🔒 Coming later">{locked.map((d) => <p key={d.name}>{d.name} — Town Hall {d.requires}</p>)}</Card>;
 }
 
 /** Passive output: who's posted here (more hands, more output), what's stored, collect. */
