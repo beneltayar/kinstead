@@ -32,6 +32,9 @@ const KEY_DIRS: Record<string, Dir> = { arrowleft: [-1, 0], a: [-1, 0], arrowrig
 /** record: your deepest dive so far (m), shown as a target. */
 interface Props extends MineParams { record: number; onDone: (r: RunResult) => void }
 
+/** A little haptic feedback on phones that support it (Android; iPhones ignore it). */
+const buzz = (p: number | number[]) => navigator.vibrate?.(p);
+
 export function MineGame({ onDone, record, ...params }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const run = useRef(createRun(params, performance.now()));
@@ -59,6 +62,7 @@ export function MineGame({ onDone, record, ...params }: Props) {
     view.current.swing = 6;
     if (res.broke) {
       const { x, y, tile } = res.broke;
+      if (tile === Tile.Ore || tile === Tile.Gem || res.found) buzz(tile === Tile.Gem || res.found ? 40 : 15);
       for (let i = 0; i < 8; i++)
         view.current.particles.push({ x: x * T + T / 2, y: y * T + T / 2, vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 4, c: COLORS[tile][1], life: 30 });
       if (res.gas) flashMsg(`💨 Gas pocket! −${GAS_ENERGY} energy. Watch for greenish rock.`);
@@ -101,6 +105,8 @@ export function MineGame({ onDone, record, ...params }: Props) {
       if (v.held) doAct(...v.held);
       const ev = tick(r, now);
       if (ev.failed) v.held = null;
+      if (ev.deposited) buzz([20, 60, 20]);
+      if (ev.failed) buzz(200);
       if (ev.deposited || ev.failed || Math.abs(r.energy - shownEnergy.current) >= 0.5 || depthOf(r) !== shownDepth.current) sync();
       const targetCam = Math.max(0, Math.min(H - VIEW_ROWS, r.py - 5)) * T;
       v.camY += (targetCam - v.camY) * 0.15;
