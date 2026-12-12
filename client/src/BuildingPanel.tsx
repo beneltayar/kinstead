@@ -29,16 +29,16 @@ export function BuildingPanel({ ctx, id, onClose, setFullscreen }: Props) {
     const best = bestRun(me, s);
     const record = best > 0 && r.xp > best;
     const deeper = bestDepth(me) > 0 && (r.depth ?? 0) > bestDepth(me);
-    const hit = s === 'mining' ? Math.floor(r.xp * mm) : 0;
-    const now2 = Date.now();
-    const beats = !raidOf(town, now2).doneAt && !!raidOf(hitRaid(town, me.id, hit, now2), now2).doneAt;
-    const boss = bossOf(now2);
     act(
-      (t) => hitRaid(actions.applyRun(t, me.id, s, r, mm), me.id, hit, now2),
+      (t) => actions.applyRun(t, me.id, s, r, mm),
       `${record ? '🏆 New personal best! ' : ''}${deeper ? `⬇ Deepest ever: ${r.depth}m! ` : ''}${fmtDelta(r.gain, '+')} · +${Math.floor(r.xp * mm)} xp${mm > 1 ? ` (×${mm.toFixed(1)})` : ''}`,
-      beats ? `${boss.icon} ${me.name} landed the final blow on the ${boss.name}! The town gets ${fmtDelta(raidReward(town), '+')}`
-        : record ? `🏆 ${me.name} set a new ${s} record: ${r.xp} (was ${best})` : deeper ? `⬇ ${me.name} dug deeper than ever: ${r.depth}m` : undefined,
+      record ? `🏆 ${me.name} set a new ${s} record: ${r.xp} (was ${best})` : deeper ? `⬇ ${me.name} dug deeper than ever: ${r.depth}m` : undefined,
     );
+    // the raid hit is its own write: if two hits clash, only the hit is lost, never the dive
+    const hit = s === 'mining' ? Math.floor(r.xp * mm) : 0, now = Date.now(), boss = bossOf(now);
+    const beats = hit > 0 && !raidOf(town, now).doneAt && !!raidOf(hitRaid(town, me.id, hit, now), now).doneAt;
+    if (hit > 0) act((t) => hitRaid(t, me.id, hit, now), undefined,
+      beats ? `${boss.icon} ${me.name} landed the final blow on the ${boss.name}! The town gets ${fmtDelta(raidReward(town), '+')}` : undefined);
   };
 
   if (skill && playing !== null) return <PlayScreen ctx={ctx} skill={skill} tier={playing} onDone={(r) => finishRun(skill, r)} />;
