@@ -17,6 +17,7 @@ export function SkillCard({ ctx, skill, onPlay }: { ctx: Ctx; skill: Skill; onPl
   const teaching = town.players.some((p) => p.id !== me.id && levelFromXp(p.xp[skill]) < sl);
   const recipe = RECIPES[skill];
   const canMake = recipe ? maxCrafts(town.resources, recipe) : Infinity;
+  const next = TIERS.find((t) => sl < t.minLevel);
   return (
     <Card title={`${SKILL_ICON[skill]} Your ${skill} — level ${sl}`}>
       <ProgressBar pct={pctBetween(xp, xpForLevel(sl), xpForLevel(sl + 1))} />
@@ -24,13 +25,14 @@ export function SkillCard({ ctx, skill, onPlay }: { ctx: Ctx; skill: Skill; onPl
         ? <p className="good">🎓 Mentored by {m.mentor.name} (lv {levelFromXp(m.mentor.xp[skill])}): +{(m.mult - 1) * 100}% xp</p>
         : teaching && <p className="muted">🎓 You're the town's best — you're mentoring the others.</p>}
       {skill !== 'farming' && (
-        <div className="tiers">
-          {TIERS.map((t, i) => (
-            <button key={t.name} disabled={sl < t.minLevel || canMake === 0} onClick={() => onPlay(i)}>
-              {sl < t.minLevel ? `🔒 ${t.name} (lv ${t.minLevel})` : `▶ ${t.name} ×${t.rewardMult}`}
-            </button>
-          ))}
-        </div>
+        <>
+          <div className="tiers">
+            {TIERS.map((t, i) => sl >= t.minLevel && (
+              <button key={t.name} disabled={canMake === 0} onClick={() => onPlay(i)}>▶ {t.name} ×{t.rewardMult}</button>
+            ))}
+          </div>
+          {next && <small className="muted">🔒 Next: {next.name} at level {next.minLevel}</small>}
+        </>
       )}
       {bestRun(me, skill) > 0 && <p className="muted">🏆 Your best run: {bestRun(me, skill)}{skill === 'mining' && bestDepth(me) > 0 && ` · deepest dive ${bestDepth(me)}m`} — beat it!</p>}
       {recipe && <p className="muted">Recipe: {fmtDelta(recipe.input)} → {fmtDelta(recipe.output)} · you can make {canMake}</p>}
