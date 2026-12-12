@@ -9,7 +9,7 @@ import {
   levelFromXp, maxCrafts, maxLevel, mineDepth, normalizePlayer, stats, CRAFT_RUN, SKILL_BUILDING, TOOL_SKILLS, SLOTS, CRAFTS, BAG_SLOTS, inv, item, fits, forageLeft, soilGrade, terrainAt, tileView, toolCost,
   upgradeCost, workSlots, postOf, goals, POST_RATES, dailyVein, PROJECTS, PROJECT_IDS, isDone, isResource, projectOf,
   type BuildingId, type Delta, type Player, type RunResult, type SeedId, type Skill, type Town,
-  hitRaid,
+  claimRaid, hitRaid, raidShare,
 } from '../shared/game.ts';
 import { cacheSize, diveSamples } from './mineBot.ts';
 
@@ -141,6 +141,7 @@ function shop(pid: string, now: number): boolean {
     return !isBuilding(b, now) && isUnlocked(town, id, now) && b.level < maxLevel(town, id, now) && canAfford(town.resources, upgradeCost(id, b.level));
   };
   // 1. new buildings  2. town hall  3. personal tools for skills you play  4. sprinkler  5. other upgrades
+  if (raidShare(town, pid, now) && tryDo(() => claimRaid(town, pid, now))) return true;
   const newOnes = BUILDINGS.filter((id) => town.buildings[id].level === 0 && buildable(id));
   if (newOnes.length) return tryDo(() => actions.startUpgrade(town, newOnes[0], now));
   if (buildable('townhall') && th.level < 5) return tryDo(() => actions.startUpgrade(town, 'townhall', now));
