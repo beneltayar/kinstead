@@ -1,6 +1,6 @@
 // Shared UI building blocks. Use these instead of ad-hoc cards, bars and cost buttons.
 import { useState, type ReactNode } from 'react';
-import { canAfford, fmtDelta, type Delta, type Resources } from '../../../shared/game.ts';
+import { canAfford, fmtDelta, missing, type Delta, type Resources } from '../../../shared/game.ts';
 
 /** A card. `sub` is the explanation: hidden behind a small "?" so panels read like a game, not a form. */
 export function Card({ title, sub, right, children, className = '' }: { title?: ReactNode; sub?: ReactNode; right?: ReactNode; children?: ReactNode; className?: string }) {
@@ -27,9 +27,10 @@ export function ProgressBar({ pct, thin }: { pct: number; thin?: boolean }) {
 export function CostButton({ cost, have, onClick, children, secondary, disabled }: {
   cost: Delta; have: Resources; onClick: () => void; children: ReactNode; secondary?: boolean; disabled?: boolean;
 }) {
+  const short = !canAfford(have, cost);
   return (
-    <button className={secondary ? 'secondary' : ''} disabled={disabled || !canAfford(have, cost)} onClick={onClick}>
-      {children}{fmtDelta(cost) && <> · {fmtDelta(cost)}</>}
+    <button className={secondary ? 'secondary' : ''} disabled={disabled || short} onClick={onClick}>
+      {children}{short ? <> · still need {fmtDelta(missing(have, cost))}</> : fmtDelta(cost) && <> · {fmtDelta(cost)}</>}
     </button>
   );
 }

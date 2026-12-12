@@ -26,5 +26,8 @@ export const sumDelta = (...ds: Delta[]): Delta => {
 };
 export const canAfford = (have: Resources, cost: Delta) =>
   Object.entries(cost).every(([r, v]) => have[r as Resource] >= (v ?? 0));
+/** What's still missing to pay `cost` (only the short resources). */
+export const missing = (have: Resources, cost: Delta): Delta =>
+  Object.fromEntries(Object.entries(cost).map(([r, v]) => [r, Math.max(0, (v ?? 0) - have[r as Resource])]).filter(([, v]) => v));
 export const fmtDelta = (d: Delta, sign = '') =>
   Object.entries(d).filter(([, v]) => v).map(([r, v]) => `${sign}${v}${RES_ICON[r as Resource]}`).join(' ');
