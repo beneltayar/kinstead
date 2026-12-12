@@ -1,8 +1,9 @@
 // Raids: a weekly mine boss the whole town wears down, asynchronously. Every point of mining xp
-// you bank on a dive is a hit. Beat it before the week ends and the town gets a reward; if not,
-// it just leaves (cozy: no penalty). One shared entity per week (kind 'raid').
+// you bank on a dive is a hit. Beat it before the week ends: the town gets a reward and each hitter
+// claims wages for their hits; if not, it just leaves (cozy: no penalty). One shared entity per week (kind 'raid').
 import { addDelta, scaleDelta, type Delta } from '../../core/resources.ts';
-import { clone, type Town } from '../../core/town.ts';
+import { clone, type Player, type Town } from '../../core/town.ts';
+import { earnWages, wagesFor } from '../items/actions.ts';
 
 const DAY = 86_400_000;
 const WEEK = 7 * DAY;
@@ -37,5 +38,21 @@ export function hitRaid(town: Town, meId: string, dmg: number, now: number): Tow
     addDelta(t.resources, raidReward(t));
   }
   t.raids = { ...t.raids, [String(raidWeek(now))]: r };
+  return t;
+}
+
+// Your share: once it's beaten, everyone who hit it claims wages for their hits (only you write
+// your own state, so each player claims their own). Claimed weeks live in `state.raidClaims`.
+const claimsOf = (p: Player) => (p.state.raidClaims as number[] | undefined) ?? [];
+export const raidShare = (t: Town, meId: string, now: number) => {
+  const r = raidOf(t, now), p = t.players.find((x) => x.id === meId);
+  return r.doneAt && p && !claimsOf(p).includes(raidWeek(now)) ? wagesFor(r.dmg[meId] ?? 0) : 0;
+};
+export function claimRaid(town: Town, meId: string, now: number): Town {
+  if (!raidShare(town, meId, now)) throw new Error('Nothing to claim');
+  const t = clone(town);
+  const p = t.players.find((x) => x.id === meId)!;
+  earnWages(p, raidOf(t, now).dmg[meId]);
+  p.state.raidClaims = [...claimsOf(p), raidWeek(now)].slice(-4);
   return t;
 }

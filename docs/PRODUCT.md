@@ -58,5 +58,5 @@ The sim bot plays sensibly (crafts what the town needs); a wasteful bot hides ba
 ## Raids (built)
 Weekly mine boss (`shared/features/raids/`, entity kind `raid`, no migration). Every mining xp banked on a
 dive is a hit; HP = 400 × members (≈ a dive a day each). The final blow pays the town 300🪙 + 20💎 per member
-(town-only reward: players never write each other's state). Unbeaten bosses just leave on Monday.
+and each hitter claims wages for their hits (a fifth, like xp wages) from the Mine card. Unbeaten bosses just leave on Monday.
 Not modelled in `npm run sim` (adds a few hundred coins a week).

@@ -9,7 +9,7 @@ import { SEEDS } from './farm/defs.ts';
 import { SEASON_BONUS, inSeason } from './farm/actions.ts';
 import { forageLeft } from './items/actions.ts';
 import { PROJECTS, PROJECT_IDS, isDone, projectProgress } from './projects/projects.ts';
-import { bossOf, raidDamage, raidHp, raidOf } from './raids/raids.ts';
+import { bossOf, raidDamage, raidHp, raidOf, raidShare } from './raids/raids.ts';
 
 /** Where each resource comes from (for 'most needed' hints). */
 const PRODUCER: Partial<Record<Resource, BuildingId>> = {
@@ -24,6 +24,7 @@ export function goals(t: Town, me: Player, now: number): Goal[] {
   const untried = SKILLS.find((s) => !me.xp[s] && effLevel(t.buildings[SKILL_BUILDING[s]], now) > 0);
   // the weekly boss, once it's close: a last push is a fun shared moment
   const raid = raidOf(t, now), hp = raidHp(t), left = hp - raidDamage(raid);
+  if (raidShare(t, me.id, now)) out.push({ icon: '💰', text: `The ${bossOf(now).name} is beaten — claim your share at the Mine`, kind: 'now', open: 'mine' });
   if (!raid.doneAt && left <= hp / 4) out.push({ icon: bossOf(now).icon, text: `The ${bossOf(now).name} is down to ${left} hp — one more dive could finish it`, kind: 'now', pct: 1 - left / hp, open: 'mine' });
   if (untried) out.push({ icon: SKILL_ICON[untried], text: `Start here: try the ${BUILDING_DEFS[SKILL_BUILDING[untried]].name} — ${BUILDING_DEFS[SKILL_BUILDING[untried]].blurb}`, kind: 'now', open: SKILL_BUILDING[untried] });
   if (!postOf(me) && effLevel(t.buildings.mine, now) > 0)
