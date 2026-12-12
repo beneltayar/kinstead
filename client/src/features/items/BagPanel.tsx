@@ -19,9 +19,8 @@ export function BagPanel({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
         <h2>🎒 Your bag <small>{slotsUsed(i.bag)}/{BAG_SLOTS} slots · 💰 {i.wages} wages</small></h2>
         <span />
       </div>
-      <p className="muted">💰 Wages are yours: a fifth of the xp you earn. Spend them on gear and supplies. 🪙 Coins belong to the town.</p>
 
-      <Card title="Equipped" sub="your gear adds to your stats">
+      <Card title="Equipped" sub="Your gear adds to your stats. Buy it with 💰 wages: yours, a fifth of the xp you earn. 🪙 coins belong to the town.">
         <div className="item-grid">
           {SLOTS.map((s) => {
             const id = i.equip[s];
